@@ -1,0 +1,8 @@
+<player_born>
+  <life>40</life>
+  <attack>1</attack>
+  <defense>1</defense>
+  <level>1</level>
+  <exp>0</exp>
+  <move_time_limit_ms>6000</move_time_limit_ms>
+</player_born>

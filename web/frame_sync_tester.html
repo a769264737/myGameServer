@@ -1,0 +1,2139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MMO 帧同步 H5 测试页</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    h1, h2 {
+      margin: 0 0 12px 0;
+      font-weight: 600;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    input, button, select {
+      background: #0b1220;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .hint {
+      color: #94a3b8;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    #log {
+      height: 260px;
+      overflow: auto;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      line-height: 1.4;
+    }
+    pre {
+      margin: 0;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      overflow: auto;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .ok { color: #34d399; }
+    .warn { color: #fbbf24; }
+    .err { color: #f87171; }
+    #onlineList {
+      margin: 0;
+      padding-left: 20px;
+      line-height: 1.6;
+    }
+    #battleMap {
+      margin-top: 8px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(10, 22px);
+      grid-template-rows: repeat(10, 22px);
+      gap: 4px;
+      justify-content: start;
+      align-content: start;
+    }
+
+    .battle-layout {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .player-panel {
+      min-width: 220px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .battle-feed {
+      min-width: 260px;
+      max-width: 320px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      max-height: 320px;
+      overflow: auto;
+    }
+
+    .player-panel-title {
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #cbd5e1;
+    }
+
+    .player-panel-row {
+      color: #e2e8f0;
+    }
+    .stat-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 6px 0 4px 0;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .stat-label { color: #94a3b8; }
+    .stat-value {
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-bar {
+      width: 100%;
+      height: 8px;
+      background: #1f2937;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .stat-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.15s ease-out;
+    }
+    .stat-fill-hp { background: linear-gradient(90deg, #f43f5e, #ef4444); }
+    .stat-fill-exp { background: linear-gradient(90deg, #22c55e, #10b981); }
+    .stat-fill-monster { background: linear-gradient(90deg, #f97316, #ef4444); }
+    .stat-fill-player { background: linear-gradient(90deg, #60a5fa, #3b82f6); }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .pill {
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 2px 8px;
+      color: #cbd5e1;
+      font-size: 12px;
+      background: #0b1220;
+    }
+    #onlineList {
+      list-style: none;
+      padding-left: 0;
+    }
+    #onlineList li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #334155;
+      background: #0b1220;
+      border-radius: 8px;
+      padding: 6px 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .online-main {
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .online-sub {
+      color: #94a3b8;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .battle-cell {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-family: Consolas, monospace;
+      background: #0b1220;
+      color: #94a3b8;
+      line-height: 1;
+    }
+
+    .battle-cell-empty {
+      color: transparent; /* only borders show for empty */
+    }
+
+    .battle-cell-me {
+      border-color: #10b981;
+      background: #064e3b;
+      color: #86efac;
+    }
+
+    .battle-cell-other {
+      border-color: #f87171;
+      background: #5b1a1a;
+      color: #fca5a5;
+    }
+    .battle-cell-wall {
+      border-color: #71717a;
+      background: #3f3f46;
+      color: #fafafa;
+    }
+    .battle-cell-door {
+      border-color: #c2410c;
+      background: #7c2d12;
+      color: #ffedd5;
+    }
+    .battle-cell-key {
+      border-color: #a16207;
+      background: #854d0e;
+      color: #fef3c7;
+    }
+    .battle-cell-monster {
+      border-color: #dc2626;
+      background: #7f1d1d;
+      color: #fee2e2;
+    }
+    .battle-cell-chest {
+      border-color: #b45309;
+      background: #78350f;
+      color: #fde68a;
+    }
+    .battle-cell-respawn {
+      border-color: #0891b2;
+      background: #164e63;
+      color: #a5f3fc;
+    }
+    .battle-cell-bonfire {
+      border-color: #ea580c;
+      background: #7c2d12;
+      color: #fed7aa;
+    }
+
+    .move-grid {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 50px 50px 50px;
+      grid-template-rows: 50px 50px 50px;
+      gap: 8px;
+      justify-content: start;
+      align-items: center;
+    }
+
+    .arrow-btn {
+      width: 50px;
+      height: 50px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0b1220;
+      color: #e2e8f0;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .arrow-green {
+      border-color: #10b981;
+      background: #064e3b;
+      color: #86efac;
+    }
+
+    .arrow-red {
+      border-color: #f87171;
+      background: #5b1a1a;
+      color: #fca5a5;
+    }
+
+    .arrow-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .my-pos {
+      width: 50px;
+      height: 50px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0b1220;
+      color: #e2e8f0;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .battle-modal {
+      margin-top: 12px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .battle-shake {
+      animation: battle-shake 0.32s ease-in-out;
+    }
+    .battle-target {
+      border-radius: 8px;
+      padding: 4px 6px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .battle-target-hit {
+      animation: battle-hit 0.34s ease-out;
+    }
+    .battle-target-attack {
+      animation: battle-attack 0.30s ease-out;
+    }
+    .battle-target-shake {
+      animation: battle-target-shake 0.28s ease-in-out;
+    }
+    @keyframes battle-shake {
+      0% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+      100% { transform: translateX(0); }
+    }
+    @keyframes battle-hit {
+      0% { transform: scale(1); box-shadow: 0 0 0 rgba(239,68,68,0); background: transparent; }
+      35% { transform: scale(1.03); box-shadow: 0 0 0 2px rgba(239,68,68,0.45); background: rgba(127,29,29,0.45); }
+      100% { transform: scale(1); box-shadow: 0 0 0 rgba(239,68,68,0); background: transparent; }
+    }
+    @keyframes battle-attack {
+      0% { transform: translateX(0) scale(1); }
+      40% { transform: translateX(4px) scale(1.03); }
+      100% { transform: translateX(0) scale(1); }
+    }
+    @keyframes battle-target-shake {
+      0% { transform: translateX(0); }
+      20% { transform: translateX(-4px); }
+      40% { transform: translateX(4px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+      100% { transform: translateX(0); }
+    }
+    .battle-fx-burst {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      pointer-events: none;
+      opacity: 0;
+      animation: battle-fx-pop 0.55s ease-out;
+    }
+    .battle-fx-attack {
+      color: #fecaca;
+      background: rgba(220, 38, 38, 0.35);
+      text-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+    }
+    .battle-fx-hurt {
+      color: #ffedd5;
+      background: rgba(249, 115, 22, 0.3);
+      text-shadow: 0 0 8px rgba(249, 115, 22, 0.9);
+    }
+    @keyframes battle-fx-pop {
+      0% { opacity: 0; transform: scale(0.6); }
+      20% { opacity: 1; transform: scale(1.05); }
+      100% { opacity: 0; transform: scale(1.25); }
+    }
+    .battle-projectile {
+      position: fixed;
+      z-index: 12050;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(251,191,36,0.95) 0%, rgba(249,115,22,0.85) 65%, rgba(239,68,68,0.55) 100%);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.8);
+      transform: translate(-50%, -50%) scale(0.9);
+      transition: left 0.42s ease-out, top 0.42s ease-out, transform 0.42s ease-out, opacity 0.42s ease-out;
+    }
+    .battle-hidden {
+      display: none;
+    }
+    .battle-modal.battle-defeated {
+      border: 2px solid #dc2626;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.35) inset;
+    }
+    .battle-info {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+      line-height: 1.6;
+    }
+    .battle-actions {
+      margin: 8px 0;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .timer-panel {
+      margin-top: 6px;
+    }
+    .timer-text {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+    .timer-bar {
+      width: 100%;
+      height: 8px;
+      background: #1f2937;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #facc15, #f97316);
+      transition: width 0.08s linear;
+    }
+    #battleBoard {
+      display: grid;
+      grid-template-columns: repeat(6, 46px);
+      grid-template-rows: repeat(5, 46px);
+      gap: 6px;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      position: relative;
+      touch-action: none;
+    }
+    .orb {
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      border: 1px solid #1e293b;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;
+    }
+    .orb-empty {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+    .orb-c1 { background: #ef4444; }
+    .orb-c2 { background: #3b82f6; }
+    .orb-c3 { background: #22c55e; }
+    .orb-c4 { background: #f59e0b; }
+    .orb-c5 { background: #a855f7; }
+    .orb-c6 { background: #14b8a6; }
+    .orb-c7 { background: #ec4899; }
+    .orb-heal {
+      border-radius: 6px;
+    }
+    .orb-explode {
+      animation: orb-explode 0.34s ease-out forwards;
+    }
+    .orb-fall {
+      animation: orb-fall 0.38s ease-out;
+    }
+    @keyframes orb-explode {
+      0% { transform: scale(1); opacity: 1; filter: brightness(1); }
+      70% { transform: scale(1.35); opacity: 0.7; filter: brightness(1.6); }
+      100% { transform: scale(0.2); opacity: 0; filter: brightness(2); }
+    }
+    @keyframes orb-fall {
+      0% { transform: translateY(-18px); opacity: 0.2; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .orb-ghost {
+      position: fixed;
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.12);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>MMO 帧同步 H5 测试页</h1>
+      <div class="hint">
+        说明：浏览器不能直接连 TCP（你当前服务是 TCP + Protobuf），本页面通过 WebSocket 测试。<br />
+        你可以先接一个 ws 网关（如 ws://8.148.183.133:5001）转发到 TCP 5000，再用本页联调。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>账号登录</h2>
+      <div class="row">
+        <input id="account" placeholder="账号" style="min-width: 220px;" />
+        <input id="password" type="password" placeholder="密码" style="min-width: 220px;" />
+        <button id="btnLogin" disabled>登录/注册</button>
+      </div>
+      <div class="row">
+        <input id="playerName" placeholder="玩家名称" style="min-width: 220px;" />
+        <button id="btnSetName" disabled>设置名称</button>
+        <button id="btnResetAttr" disabled>重置属性</button>
+        <span id="setNameStatus" class="hint"></span>
+      </div>
+      <div class="hint" id="loginStatus">未登录</div>
+    </div>
+
+    <div class="card">
+      <h2>大厅在线信息</h2>
+      <div class="hint" id="hallSummary">在线人数: 0</div>
+      <ul id="onlineList"></ul>
+      <div class="battle-layout">
+        <div id="battleMap"></div>
+        <div id="playerPanel" class="player-panel">
+          <div class="player-panel-title">当前玩家属性</div>
+          <div id="playerPanelBody" class="player-panel-row">未登录</div>
+        </div>
+        <div id="battleFeed" class="battle-feed">
+          <div class="player-panel-title">战斗播报</div>
+          <div id="battleFeedBody" class="player-panel-row">暂无播报</div>
+        </div>
+      </div>
+
+      <div class="move-grid" id="moveGrid">
+        <button id="btnMoveUp" class="arrow-btn" disabled style="grid-column: 2; grid-row: 1;">↑</button>
+        <div class="my-pos" id="myPos">未登录</div>
+        <button id="btnMoveLeft" class="arrow-btn" disabled style="grid-column: 1; grid-row: 2;">←</button>
+        <button id="btnMoveRight" class="arrow-btn" disabled style="grid-column: 3; grid-row: 2;">→</button>
+        <button id="btnMoveDown" class="arrow-btn" disabled style="grid-column: 2; grid-row: 3;">↓</button>
+      </div>
+
+      <div class="battle-modal battle-hidden" id="battleModal">
+        <h2>战斗中</h2>
+        <div class="battle-info" id="battleInfo"></div>
+        <div id="battleBoard"></div>
+        <div id="battleEndBox" class="battle-hidden" style="margin-top:8px;">
+          <div id="battleEndText" class="battle-info"></div>
+          <button id="btnBattleEndConfirm">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="display:none;">
+      <h2>连接控制</h2>
+      <div class="row">
+        <input id="wsUrl" style="min-width: 420px;" value="ws://8.148.183.133:5001" />
+        <button id="btnConnect">连接</button>
+        <button id="btnClose" disabled>断开</button>
+        <select id="inputBits">
+          <option value="1">向上 (1)</option>
+          <option value="2" selected>向下 (2)</option>
+          <option value="3">向左 (3)</option>
+          <option value="4">向右 (4)</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="btnSendOne" disabled>发送一帧输入</button>
+        <button id="btnStartLoop" disabled>开始 10FPS 连发</button>
+        <button id="btnStopLoop" disabled>停止连发</button>
+        <button id="btnClear">清空日志</button>
+      </div>
+      <div id="log"></div>
+    </div>
+
+    <div class="card" style="display:none;">
+      <h2>测试代码参考</h2>
+      <pre id="snippet"></pre>
+    </div>
+  </div>
+
+  <script>
+    const wsUrlEl = document.getElementById("wsUrl");
+    const btnConnect = document.getElementById("btnConnect");
+    const btnClose = document.getElementById("btnClose");
+    const btnSendOne = document.getElementById("btnSendOne");
+    const btnStartLoop = document.getElementById("btnStartLoop");
+    const btnStopLoop = document.getElementById("btnStopLoop");
+    const btnClear = document.getElementById("btnClear");
+    const inputBits = document.getElementById("inputBits");
+    const accountEl = document.getElementById("account");
+    const passwordEl = document.getElementById("password");
+    const playerNameEl = document.getElementById("playerName");
+    const btnLogin = document.getElementById("btnLogin");
+    const btnSetName = document.getElementById("btnSetName");
+    const btnResetAttr = document.getElementById("btnResetAttr");
+    const setNameStatusEl = document.getElementById("setNameStatus");
+    const loginStatusEl = document.getElementById("loginStatus");
+    const logEl = document.getElementById("log");
+    const snippetEl = document.getElementById("snippet");
+    const hallSummaryEl = document.getElementById("hallSummary");
+    const onlineListEl = document.getElementById("onlineList");
+    const battleMapEl = document.getElementById("battleMap");
+    const playerPanelBodyEl = document.getElementById("playerPanelBody");
+    const battleFeedBodyEl = document.getElementById("battleFeedBody");
+    const myPosEl = document.getElementById("myPos");
+    const btnMoveUp = document.getElementById("btnMoveUp");
+    const btnMoveDown = document.getElementById("btnMoveDown");
+    const btnMoveLeft = document.getElementById("btnMoveLeft");
+    const btnMoveRight = document.getElementById("btnMoveRight");
+    const battleModalEl = document.getElementById("battleModal");
+    const battleInfoEl = document.getElementById("battleInfo");
+    const battleBoardEl = document.getElementById("battleBoard");
+    const battleEndBoxEl = document.getElementById("battleEndBox");
+    const battleEndTextEl = document.getElementById("battleEndText");
+    const btnBattleEndConfirm = document.getElementById("btnBattleEndConfirm");
+
+    let ws = null;
+    let frameId = 1;
+    let loopTimer = null;
+    let reconnectTimer = null;
+    let loggedIn = false;
+    let manualClose = false;
+    let playerStates = [];
+    let mapObjects = [];
+    let currentUserId = null;
+    let currentPlayerName = "";
+    let myPredPos = null; // client-side prediction (optimistic) for your next frames
+    let pendingMoveFrameId = null; // only send one move input per frame
+    let resetReqTimer = null;
+    let inBattle = false;
+    let battleState = null;
+    let battleDragPath = [];
+    let battleDragging = false;
+    let battleTimer = null;
+    let battleDragMouseX = 0;
+    let battleDragMouseY = 0;
+    let battleHoverCell = null;
+    let battleSubmitting = false;
+    let battleFeedLines = [];
+    let battleEndPending = false;
+    let battlePointerId = null;
+    let battleBoardRenderOverride = null;
+    let battleExplodeSet = null;
+    let battleFallSet = null;
+    let battleLastSubmitBoard = null;
+    let defeatedLocked = false;
+    let revivePending = false;
+    // Send input for (server_frame + kInputDelayFrames).
+    // If the client sends for only the "next" frame, it may arrive after that frame
+    // has already been broadcasted (server will drop it as late). We keep a small delay.
+    const kInputDelayFrames = 2;
+
+    const kMapSize = 10;
+    let lastFrameNtfLogMs = 0;
+    const kFrameNtfLogEveryMs = 1000;
+
+    function isCellOccupied(x, y, ignoreUserId) {
+      for (let i = 0; i < playerStates.length; i += 1) {
+        const p = playerStates[i];
+        if (ignoreUserId != null && p.user_id === ignoreUserId) continue;
+        if (p.x === x && p.y === y) return true;
+      }
+      return false;
+    }
+
+    function getMapObjAt(x, y) {
+      const me = getMyState();
+      const myFloor = me && Number.isFinite(Number(me.floor)) ? Number(me.floor) : 1;
+      for (let i = 0; i < mapObjects.length; i += 1) {
+        const m = mapObjects[i];
+        const floor = Number.isFinite(Number(m.floor)) ? Number(m.floor) : 1;
+        if (floor === myFloor && m.x === x && m.y === y) {
+          return m;
+        }
+      }
+      return null;
+    }
+
+    function isCellBlockedByMap(x, y) {
+      const obj = getMapObjAt(x, y);
+      if (!obj) return false;
+      if (obj.type === "wall") return true;
+      if (obj.type === "door_locked") {
+        const me = getMyState();
+        const full = me ? (playerStates.find((p) => p.user_id === me.user_id) || me) : null;
+        return !(full && full.has_key);
+      }
+      // Monster cell should be enterable to trigger battle start on server.
+      if (obj.type === "monster") return false;
+      if (obj.type === "chest") return true;
+      return false;
+    }
+
+    function resetMyPredictionToAuthoritative() {
+      if (currentUserId == null) {
+        myPredPos = null;
+        return;
+      }
+      const my = playerStates.find((p) => p.user_id === currentUserId) || null;
+      myPredPos = my ? { x: my.x, y: my.y } : null;
+    }
+
+    function getMyState() {
+      if (currentUserId == null) return null;
+      if (myPredPos) {
+        const my = playerStates.find((p) => p.user_id === currentUserId) || null;
+        return { user_id: currentUserId, x: myPredPos.x, y: myPredPos.y, floor: Number((my && my.floor) || 1) };
+      }
+      const my = playerStates.find((p) => p.user_id === currentUserId) || null;
+      return my;
+    }
+
+    function getPlayersForRender(players) {
+      if (!Array.isArray(players)) return [];
+      if (currentUserId == null || !myPredPos) return players;
+      return players.map((p) => {
+        if (p.user_id !== currentUserId) return p;
+        return Object.assign({}, p, { x: myPredPos.x, y: myPredPos.y });
+      });
+    }
+
+    function attemptMove(inputBits, dirName) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        log("未连接，无法移动", "WARN");
+        return;
+      }
+      if (!loggedIn || currentUserId == null) {
+        log("未登录，无法移动", "WARN");
+        return;
+      }
+
+      const my = getMyState();
+      if (!my) {
+        log("尚未获得你的出生坐标", "WARN");
+        return;
+      }
+
+      if (pendingMoveFrameId != null) {
+        log(`等待上一条移动在服务器确认: ${dirName}`, "WARN");
+        return;
+      }
+
+      let nx = my.x;
+      let ny = my.y;
+      if (inputBits === 1) ny -= 1;
+      else if (inputBits === 2) ny += 1;
+      else if (inputBits === 3) nx -= 1;
+      else if (inputBits === 4) nx += 1;
+
+      const inBounds = nx >= 0 && nx < kMapSize && ny >= 0 && ny < kMapSize;
+      const walkable = inBounds &&
+        !isCellBlockedByMap(nx, ny);
+
+      if (!walkable) {
+        log(`无法移动: ${dirName}`, "WARN");
+        return;
+      }
+
+      const packet = JSON.stringify({
+        msg_id: 3,
+        type: "FrameInputReq",
+        frame_id: frameId,
+        input_bits: Number(inputBits),
+        timestamp_ms: Date.now(),
+      });
+      ws.send(packet);
+      log(`移动请求 ${dirName}: (${my.x},${my.y})->(${nx},${ny})`, "OK");
+
+      // Optimistic prediction: update your local position immediately.
+      pendingMoveFrameId = Number(frameId);
+      updateMoveArrows();
+      // Do not move your local position until the server broadcasts
+      // the corresponding authoritative frame. Otherwise with input delay
+      // you'll see "move -> rollback -> move" flicker.
+    }
+
+    function updateMoveArrows() {
+      const my = getMyState();
+      const canEnable = ws && ws.readyState === WebSocket.OPEN && loggedIn && my != null;
+      const moveAllowed = canEnable && !inBattle;
+
+      if (!my) {
+        myPosEl.textContent = "未登录";
+      } else {
+        myPosEl.textContent = `你 (${my.x},${my.y})`;
+      }
+
+      const setBtn = (btn, inputBits, dirName) => {
+        if (!moveAllowed) {
+          btn.disabled = true;
+          btn.classList.remove("arrow-green", "arrow-red");
+          return;
+        }
+
+        if (pendingMoveFrameId != null) {
+          btn.disabled = true;
+          btn.classList.remove("arrow-green", "arrow-red");
+          btn.classList.add("arrow-red");
+          btn.onclick = null;
+          return;
+        }
+
+        let nx = my ? my.x : 0;
+        let ny = my ? my.y : 0;
+        if (inputBits === 1) ny -= 1;
+        else if (inputBits === 2) ny += 1;
+        else if (inputBits === 3) nx -= 1;
+        else if (inputBits === 4) nx += 1;
+
+        const inBounds = nx >= 0 && nx < kMapSize && ny >= 0 && ny < kMapSize;
+        const walkable = inBounds &&
+          !isCellBlockedByMap(nx, ny);
+        btn.disabled = false;
+        btn.classList.toggle("arrow-green", walkable);
+        btn.classList.toggle("arrow-red", !walkable);
+        btn.onclick = () => attemptMove(inputBits, dirName);
+      };
+
+      setBtn(btnMoveUp, 1, "上");
+      setBtn(btnMoveDown, 2, "下");
+      setBtn(btnMoveLeft, 3, "左");
+      setBtn(btnMoveRight, 4, "右");
+    }
+
+    function log(msg, level) {
+      const time = new Date().toLocaleTimeString();
+      const prefix = level ? `[${level}]` : "[INFO]";
+      const line = `${time} ${prefix} ${msg}\n`;
+      logEl.textContent += line;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function updateButtons() {
+      const connected = ws && ws.readyState === WebSocket.OPEN;
+      btnConnect.disabled = connected;
+      btnClose.disabled = !connected;
+      btnLogin.disabled = !connected || loggedIn;
+      btnSetName.disabled = !connected || !loggedIn;
+      btnResetAttr.disabled = !connected || !loggedIn;
+      btnSendOne.disabled = !connected || !loggedIn;
+      btnStartLoop.disabled = !connected || !loggedIn || !!loopTimer;
+      btnStopLoop.disabled = !loopTimer;
+    }
+
+    function appendBattleFeed(text) {
+      const line = `${new Date().toLocaleTimeString()} ${text}`;
+      battleFeedLines.push(line);
+      if (battleFeedLines.length > 20) {
+        battleFeedLines = battleFeedLines.slice(battleFeedLines.length - 20);
+      }
+      battleFeedBodyEl.innerHTML = battleFeedLines.map((s) => `${s}<br>`).join("");
+    }
+
+    function setDefeatedLock(locked, message) {
+      defeatedLocked = !!locked;
+      battleModalEl.classList.toggle("battle-defeated", defeatedLocked);
+      if (defeatedLocked && message && battleEndTextEl) {
+        battleEndTextEl.textContent = message;
+      }
+    }
+
+    function clampPct(current, total) {
+      const c = Number(current || 0);
+      const t = Number(total || 0);
+      if (t <= 0) return 0;
+      return Math.max(0, Math.min(100, (c / t) * 100));
+    }
+
+    function statBarHtml(labelIcon, label, current, max, fillClass) {
+      const pct = clampPct(current, max);
+      return `<div class="stat-line"><span class="stat-label">${labelIcon} ${label}</span>` +
+        `<span class="stat-value">${Number(current || 0)}/${Number(max || 0)}</span></div>` +
+        `<div class="stat-bar"><div class="stat-fill ${fillClass}" style="width:${pct.toFixed(1)}%"></div></div>`;
+    }
+
+    function orbColorClass(v) {
+      const n = Number(v || 1);
+      const c = Math.max(1, Math.min(7, n));
+      return `orb-c${c}`;
+    }
+
+    function getBattlePreviewOrbs() {
+      if (!battleState || !Array.isArray(battleState.board_orbs)) return [];
+      const w = Number(battleState.board_width || 0);
+      const h = Number(battleState.board_height || 0);
+      const preview = battleState.board_orbs.slice();
+      if (!w || !h || battleDragPath.length < 2) {
+        return preview;
+      }
+      const idx = (x, y) => (y * w + x);
+      for (let i = 1; i < battleDragPath.length; i += 1) {
+        const a = battleDragPath[i - 1];
+        const b = battleDragPath[i];
+        const ia = idx(a.x, a.y);
+        const ib = idx(b.x, b.y);
+        const tmp = preview[ia];
+        preview[ia] = preview[ib];
+        preview[ib] = tmp;
+      }
+      if (battleDragging && battleDragPath.length > 0) {
+        const tail = battleDragPath[battleDragPath.length - 1];
+        preview[idx(tail.x, tail.y)] = 0;
+      }
+      return preview;
+    }
+
+    function startBattleResolveAnimation(oldBoard, newBoard, clearedCount) {
+      if (!Array.isArray(oldBoard) || !Array.isArray(newBoard) || oldBoard.length !== newBoard.length) {
+        battleBoardRenderOverride = null;
+        battleExplodeSet = null;
+        battleFallSet = null;
+        renderBattleBoard();
+        return;
+      }
+      const w = Number((battleState && battleState.board_width) || 0);
+      const h = Number((battleState && battleState.board_height) || 0);
+      const calcClearedSet = (board, bw, bh) => {
+        const cleared = new Set();
+        if (!Array.isArray(board) || !bw || !bh) return cleared;
+        const work = board.slice().map((v) => Number(v || 0));
+        const idx = (x, y) => y * bw + x;
+        while (true) {
+          const mark = new Array(bw * bh).fill(false);
+          let any = false;
+          for (let y = 0; y < bh; y += 1) {
+            let x = 0;
+            while (x < bw) {
+              const c = Number(work[idx(x, y)] || 0);
+              if (!c) { x += 1; continue; }
+              let j = x + 1;
+              while (j < bw && Number(work[idx(j, y)] || 0) === c) j += 1;
+              if (j - x >= 3) {
+                any = true;
+                for (let k = x; k < j; k += 1) mark[idx(k, y)] = true;
+              }
+              x = j;
+            }
+          }
+          for (let x = 0; x < bw; x += 1) {
+            let y = 0;
+            while (y < bh) {
+              const c = Number(work[idx(x, y)] || 0);
+              if (!c) { y += 1; continue; }
+              let j = y + 1;
+              while (j < bh && Number(work[idx(x, j)] || 0) === c) j += 1;
+              if (j - y >= 3) {
+                any = true;
+                for (let k = y; k < j; k += 1) mark[idx(x, k)] = true;
+              }
+              y = j;
+            }
+          }
+          if (!any) break;
+          for (let i = 0; i < mark.length; i += 1) {
+            if (mark[i]) {
+              cleared.add(i);
+              work[i] = 0;
+            }
+          }
+        }
+        return cleared;
+      };
+      const explode = calcClearedSet(oldBoard, w, h);
+      const fall = new Set();
+      for (let i = 0; i < oldBoard.length; i += 1) {
+        const ov = Number(oldBoard[i] || 0);
+        const nv = Number(newBoard[i] || 0);
+        if (nv !== 0 && ov !== nv) fall.add(i);
+      }
+      const wantExplode = Math.max(0, Number(clearedCount || 0));
+      if (wantExplode > 0 && explode.size > wantExplode) {
+        let keep = 0;
+        const clipped = new Set();
+        explode.forEach((v) => {
+          if (keep < wantExplode) {
+            clipped.add(v);
+            keep += 1;
+          }
+        });
+        battleExplodeSet = clipped;
+      } else {
+        battleExplodeSet = explode;
+      }
+      battleBoardRenderOverride = oldBoard.slice();
+      battleFallSet = null;
+      renderBattleBoard();
+      setTimeout(() => {
+        battleBoardRenderOverride = newBoard.slice();
+        battleExplodeSet = null;
+        battleFallSet = fall;
+        renderBattleBoard();
+        setTimeout(() => {
+          battleBoardRenderOverride = null;
+          battleFallSet = null;
+          renderBattleBoard();
+        }, 420);
+      }, 360);
+    }
+
+    function getBattleCellByMouse(clientX, clientY) {
+      if (!battleState || !battleBoardEl) return null;
+      const w = Number(battleState.board_width || 0);
+      const h = Number(battleState.board_height || 0);
+      if (!w || !h) return null;
+      const rect = battleBoardEl.getBoundingClientRect();
+      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+        return null;
+      }
+      const cell = 46;
+      const gap = 6;
+      const step = cell + gap;
+      const relX = clientX - rect.left;
+      const relY = clientY - rect.top;
+      const x = Math.floor(relX / step);
+      const y = Math.floor(relY / step);
+      if (x < 0 || x >= w || y < 0 || y >= h) return null;
+      const inCellX = relX - x * step;
+      const inCellY = relY - y * step;
+      if (inCellX > cell || inCellY > cell) return null; // in gap area
+      return { x, y };
+    }
+
+    function tryExtendBattlePathToCell(cell) {
+      if (!battleDragging || !cell) return;
+      const last = battleDragPath[battleDragPath.length - 1];
+      if (!last) return;
+      if (last.x === cell.x && last.y === cell.y) return;
+      const dx = Math.abs(last.x - cell.x);
+      const dy = Math.abs(last.y - cell.y);
+      if (dx + dy !== 1) return;
+      battleDragPath.push({ x: cell.x, y: cell.y });
+      renderBattleBoard();
+    }
+
+    function renderBattleBoard() {
+      if (!inBattle || !battleState) return;
+      const w = Number(battleState.board_width || 0);
+      const h = Number(battleState.board_height || 0);
+      const orbs = Array.isArray(battleBoardRenderOverride) ? battleBoardRenderOverride : getBattlePreviewOrbs();
+      battleBoardEl.innerHTML = "";
+      battleBoardEl.style.gridTemplateColumns = `repeat(${w || 6}, 46px)`;
+      battleBoardEl.style.gridTemplateRows = `repeat(${h || 5}, 46px)`;
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          const idx = y * w + x;
+          const rawVal = orbs[idx];
+          const val = Number.isFinite(Number(rawVal)) ? Number(rawVal) : 1;
+          const orb = document.createElement("div");
+          if (val === 0) {
+            orb.className = "orb orb-empty";
+          } else {
+            orb.className = `orb ${orbColorClass(val)}`;
+            if (val === 7) {
+              orb.classList.add("orb-heal");
+            }
+            if (battleExplodeSet && battleExplodeSet.has(idx)) {
+              orb.classList.add("orb-explode");
+            }
+            if (battleFallSet && battleFallSet.has(idx)) {
+              orb.classList.add("orb-fall");
+            }
+          }
+          orb.dataset.x = String(x);
+          orb.dataset.y = String(y);
+          orb.addEventListener("mousedown", () => {
+            if (!battleState.deadline_ms) {
+              battleState.deadline_ms = Date.now() + Number(battleState.move_time_limit_ms || 0);
+            }
+            battleDragging = true;
+            battleDragPath = [{ x, y }];
+            renderBattleBoard();
+          });
+          orb.addEventListener("touchstart", (evt) => {
+            if (battlePointerId !== null) return;
+            evt.preventDefault();
+            if (!battleState.deadline_ms) {
+              battleState.deadline_ms = Date.now() + Number(battleState.move_time_limit_ms || 0);
+            }
+            battleDragging = true;
+            battleDragPath = [{ x, y }];
+            const touch = evt.touches && evt.touches[0];
+            if (touch) {
+              battleDragMouseX = touch.clientX;
+              battleDragMouseY = touch.clientY;
+            }
+            renderBattleBoard();
+          }, { passive: false });
+          orb.addEventListener("pointerdown", (evt) => {
+            evt.preventDefault();
+            battlePointerId = evt.pointerId;
+            if (!battleState.deadline_ms) {
+              battleState.deadline_ms = Date.now() + Number(battleState.move_time_limit_ms || 0);
+            }
+            battleDragging = true;
+            battleDragPath = [{ x, y }];
+            battleDragMouseX = evt.clientX;
+            battleDragMouseY = evt.clientY;
+            renderBattleBoard();
+          });
+          orb.addEventListener("click", () => {
+            if (!inBattle || !battleState) return;
+            if (battleDragging) return;
+            if (!battleState.deadline_ms) {
+              battleState.deadline_ms = Date.now() + Number(battleState.move_time_limit_ms || 0);
+            }
+            const last = battleDragPath[battleDragPath.length - 1];
+            if (!last) {
+              battleDragPath = [{ x, y }];
+              renderBattleBoard();
+              return;
+            }
+            const dx = Math.abs(last.x - x);
+            const dy = Math.abs(last.y - y);
+            if (last.x === x && last.y === y) return;
+            if (dx + dy !== 1) {
+              log("路径必须相邻移动", "WARN");
+              return;
+            }
+            battleDragPath.push({ x, y });
+            renderBattleBoard();
+          });
+          orb.addEventListener("mouseenter", () => {
+            tryExtendBattlePathToCell({ x, y });
+          });
+          battleBoardEl.appendChild(orb);
+        }
+      }
+
+      const oldGhost = document.getElementById("battleOrbGhost");
+      if (oldGhost) {
+        oldGhost.remove();
+      }
+      if (battleDragging && battleDragPath.length > 0) {
+        const start = battleDragPath[0];
+        const startIdx = start.y * w + start.x;
+        const startVal = Number((Array.isArray(battleState.board_orbs) ? battleState.board_orbs[startIdx] : 1) || 1);
+        const ghost = document.createElement("div");
+        ghost.id = "battleOrbGhost";
+        ghost.className = `orb-ghost ${orbColorClass(startVal)}`;
+        if (startVal === 7) {
+          ghost.classList.add("orb-heal");
+        }
+        ghost.style.left = `${battleDragMouseX}px`;
+        ghost.style.top = `${battleDragMouseY}px`;
+        document.body.appendChild(ghost);
+      }
+    }
+
+    function renderBattleInfo() {
+      if (!inBattle || !battleState) return;
+      const deadlineMs = Number(battleState.deadline_ms || 0);
+      const moveLimitMs = Number(battleState.move_time_limit_ms || 0);
+      const leftMs = deadlineMs > 0 ? Math.max(0, deadlineMs - Date.now()) : 0;
+      const meFull = (currentUserId != null ? (playerStates.find((p) => p.user_id === currentUserId) || null) : null);
+      const monsterHpMax = Number(battleState.monster_hp_max || battleState.monster_hp || 1);
+      const playerHpMax = Number(battleState.player_hp_max || (meFull && meFull.hp) || battleState.player_hp || 1);
+      const leftSec = (leftMs / 1000).toFixed(1);
+      const totalSec = (moveLimitMs / 1000).toFixed(1);
+      const timerText = deadlineMs > 0
+        ? `可转珠时间: ${leftSec}s / ${totalSec}s`
+        : `可转珠时间: ${totalSec}s（首触开始计时）`;
+      const timerPct = (deadlineMs > 0 && moveLimitMs > 0)
+        ? Math.max(0, Math.min(100, (leftMs / moveLimitMs) * 100))
+        : 100;
+      battleInfoEl.innerHTML =
+        `<div id="battleMonsterPanel" class="battle-target">` +
+        `<div class="stat-line"><span>👹 ${battleState.monster_name || "unknown"}</span>` +
+        `<span class="stat-value">ATK ${Number(battleState.monster_atk || 0)}</span></div>` +
+        statBarHtml("❤️", "怪物生命", Number(battleState.monster_hp || 0), monsterHpMax, "stat-fill-monster") +
+        `</div>` +
+        `<div id="battlePlayerPanel" class="battle-target">` +
+        `<div class="stat-line"><span>🧙 你</span>` +
+        `<span class="stat-value">ATK ${Number((meFull || {}).atk || 0)} / DEF ${Number((meFull || {}).def || 0)}</span></div>` +
+        statBarHtml("💙", "你的生命", Number(battleState.player_hp || 0), playerHpMax, "stat-fill-player") +
+        `</div>` +
+        `<div class="timer-panel"><div class="timer-text">⏱️ ${timerText}</div>` +
+        `<div class="timer-bar"><div class="timer-fill" style="width:${timerPct.toFixed(1)}%"></div></div></div>`;
+    }
+
+    function playBattleImpactEffects(playerDamage, monsterDamage) {
+      const monsterPanel = document.getElementById("battleMonsterPanel");
+      const playerPanel = document.getElementById("battlePlayerPanel");
+      const launchAttackProjectile = (targetEl) => {
+        if (!battleBoardEl || !targetEl) return;
+        const boardRect = battleBoardEl.getBoundingClientRect();
+        const targetRect = targetEl.getBoundingClientRect();
+        const startX = boardRect.left + boardRect.width * 0.55;
+        const startY = boardRect.top + boardRect.height * 0.55;
+        const endX = targetRect.left + targetRect.width * 0.5;
+        const endY = targetRect.top + targetRect.height * 0.5;
+        const p = document.createElement("div");
+        p.className = "battle-projectile";
+        p.textContent = "⚔️";
+        p.style.left = `${startX}px`;
+        p.style.top = `${startY}px`;
+        document.body.appendChild(p);
+        requestAnimationFrame(() => {
+          p.style.left = `${endX}px`;
+          p.style.top = `${endY}px`;
+          p.style.transform = "translate(-50%, -50%) scale(1.1)";
+        });
+        setTimeout(() => {
+          p.style.opacity = "0";
+          p.style.transform = "translate(-50%, -50%) scale(0.4)";
+          if (targetEl) {
+            targetEl.classList.remove("battle-target-shake");
+            void targetEl.offsetWidth;
+            targetEl.classList.add("battle-target-shake");
+          }
+        }, 420);
+        setTimeout(() => {
+          if (p.parentNode) p.parentNode.removeChild(p);
+        }, 780);
+      };
+      const spawnFx = (targetEl, label, cls) => {
+        if (!targetEl) return;
+        const fx = document.createElement("div");
+        fx.className = `battle-fx-burst ${cls}`;
+        fx.textContent = label;
+        targetEl.appendChild(fx);
+        setTimeout(() => {
+          if (fx.parentNode) {
+            fx.parentNode.removeChild(fx);
+          }
+        }, 560);
+      };
+      battleModalEl.classList.remove("battle-shake");
+      void battleModalEl.offsetWidth;
+      if (Number(playerDamage || 0) > 0) {
+        battleModalEl.classList.add("battle-shake");
+        if (typeof navigator !== "undefined" && navigator.vibrate) {
+          navigator.vibrate(35);
+        }
+        if (playerPanel) {
+          playerPanel.classList.remove("battle-target-attack");
+          void playerPanel.offsetWidth;
+          playerPanel.classList.add("battle-target-attack");
+        }
+        if (monsterPanel) {
+          monsterPanel.classList.remove("battle-target-hit");
+          void monsterPanel.offsetWidth;
+          monsterPanel.classList.add("battle-target-hit");
+        }
+        launchAttackProjectile(monsterPanel);
+        setTimeout(() => {
+          spawnFx(monsterPanel, "斩击!", "battle-fx-attack");
+        }, 420);
+      }
+      setTimeout(() => {
+        if (Number(monsterDamage || 0) > 0) {
+          if (monsterPanel) {
+            monsterPanel.classList.remove("battle-target-attack");
+            void monsterPanel.offsetWidth;
+            monsterPanel.classList.add("battle-target-attack");
+          }
+          if (playerPanel) {
+            playerPanel.classList.remove("battle-target-hit");
+            void playerPanel.offsetWidth;
+            playerPanel.classList.add("battle-target-hit");
+          }
+          spawnFx(playerPanel, "受击!", "battle-fx-hurt");
+          if (typeof navigator !== "undefined" && navigator.vibrate) {
+            navigator.vibrate([20, 30, 20]);
+          }
+        }
+      }, 3000);
+    }
+
+    function startBattleTimer() {
+      if (battleTimer) {
+        clearInterval(battleTimer);
+      }
+      battleTimer = setInterval(() => {
+        if (!inBattle || !battleState) {
+          clearInterval(battleTimer);
+          battleTimer = null;
+          return;
+        }
+        const deadlineMs = Number(battleState.deadline_ms || 0);
+        if (deadlineMs > 0 && Date.now() >= deadlineMs && !battleSubmitting) {
+          if (battleDragPath.length > 0) {
+            submitBattlePath("倒计时结束，自动结算当前路径");
+          }
+        }
+        renderBattleInfo();
+      }, 100);
+    }
+
+    function leaveBattleUi() {
+      inBattle = false;
+      battleState = null;
+      battleDragPath = [];
+      battleDragging = false;
+      battleBoardRenderOverride = null;
+      battleExplodeSet = null;
+      battleFallSet = null;
+      battleLastSubmitBoard = null;
+      battleModalEl.classList.add("battle-hidden");
+      battleEndBoxEl.classList.add("battle-hidden");
+      if (battleTimer) {
+        clearInterval(battleTimer);
+        battleTimer = null;
+      }
+      battleSubmitting = false;
+      battleEndPending = false;
+      revivePending = false;
+      btnBattleEndConfirm.textContent = "确定";
+      updateMoveArrows();
+    }
+
+    function submitBattlePath(logPrefix) {
+      if (!inBattle || !battleState || !ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+      }
+      if (battleDragPath.length < 1) {
+        log("没有可结算路径", "WARN");
+        return;
+      }
+      battleLastSubmitBoard = getBattlePreviewOrbs();
+      battleSubmitting = true;
+      ws.send(JSON.stringify({
+        msg_id: 17,
+        type: "BattleMoveReq",
+        path: battleDragPath
+      }));
+      if (logPrefix) {
+        log(logPrefix, "INFO");
+      }
+      battleDragPath = [];
+      renderBattleBoard();
+    }
+
+    function sendSetName() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        log("未连接，无法设置名称", "WARN");
+        return;
+      }
+      if (!loggedIn) {
+        log("未登录，无法设置名称", "WARN");
+        return;
+      }
+      const name = playerNameEl.value.trim();
+      if (!name) {
+        log("名称不能为空", "WARN");
+        return;
+      }
+      const msg = JSON.stringify({
+        msg_id: 13,
+        type: "SetNameReq",
+        name
+      });
+      ws.send(msg);
+      setNameStatusEl.textContent = "设置中...";
+      log(`发送设置名称请求: ${name}`);
+    }
+
+    function buildLoginMessage() {
+      return JSON.stringify({
+        msg_id: 10,
+        type: "LoginReq",
+        account: accountEl.value.trim(),
+        password: passwordEl.value
+      });
+    }
+
+    function sendResetAttr() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        log("未连接，无法重置属性", "WARN");
+        return;
+      }
+      if (!loggedIn) {
+        log("未登录，无法重置属性", "WARN");
+        return;
+      }
+      const msg = JSON.stringify({
+        msg_id: 15,
+        type: "ResetPlayerReq"
+      });
+      ws.send(msg);
+      setNameStatusEl.textContent = "重置中...";
+      log("发送重置属性请求");
+      if (resetReqTimer) {
+        clearTimeout(resetReqTimer);
+      }
+      resetReqTimer = setTimeout(() => {
+        resetReqTimer = null;
+        if (setNameStatusEl.textContent === "重置中...") {
+          setNameStatusEl.textContent = "重置超时，请检查网关/服务端日志";
+          log("重置属性请求超时（未收到 ResetPlayerRsp）", "ERR");
+        }
+      }, 5000);
+    }
+
+    function sendLogin() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        log("尚未连接网关，无法登录", "WARN");
+        return;
+      }
+      const account = accountEl.value.trim();
+      const password = passwordEl.value;
+      if (!account || !password) {
+        log("请输入账号和密码", "WARN");
+        return;
+      }
+      const msg = buildLoginMessage();
+      ws.send(msg);
+      log(`发送登录请求: account=${account}`);
+    }
+
+    function renderBattleMap(players) {
+      const size = 10;
+      battleMapEl.innerHTML = "";
+      const renderPlayers = getPlayersForRender(players);
+      const me = getMyState();
+      const myFloor = me && Number.isFinite(Number(me.floor)) ? Number(me.floor) : 1;
+      const occ = new Map(); // key: `${x},${y}` -> user_id
+      renderPlayers.forEach((p) => {
+        const pFloor = Number.isFinite(Number(p.floor)) ? Number(p.floor) : 1;
+        if (pFloor === myFloor && p.x >= 0 && p.x < size && p.y >= 0 && p.y < size) {
+          occ.set(`${p.x},${p.y}`, p.user_id);
+        }
+      });
+
+      for (let y = 0; y < size; y += 1) {
+        for (let x = 0; x < size; x += 1) {
+          const cell = document.createElement("div");
+          cell.classList.add("battle-cell");
+          const uid = occ.get(`${x},${y}`);
+          if (uid == null) {
+            const obj = getMapObjAt(x, y);
+            if (!obj) {
+              cell.classList.add("battle-cell-empty");
+            } else if (obj.type === "wall") {
+              cell.classList.add("battle-cell-wall");
+              cell.textContent = "🧱";
+            } else if (obj.type === "door_locked") {
+              cell.classList.add("battle-cell-door");
+              cell.textContent = "🚪";
+            } else if (obj.type === "key") {
+              cell.classList.add("battle-cell-key");
+              cell.textContent = "🗝️";
+            } else if (obj.type === "monster") {
+              cell.classList.add("battle-cell-monster");
+              cell.textContent = "👾";
+            } else if (obj.type === "chest") {
+              cell.classList.add("battle-cell-chest");
+              cell.textContent = "📦";
+            } else if (obj.type === "stair_up") {
+              cell.classList.add("battle-cell-key");
+              cell.textContent = "⬆️";
+            } else if (obj.type === "stair_down") {
+              cell.classList.add("battle-cell-door");
+              cell.textContent = "⬇️";
+            } else if (obj.type === "respawn") {
+              cell.classList.add("battle-cell-respawn");
+              cell.textContent = "💚";
+            } else if (obj.type === "bonfire") {
+              cell.classList.add("battle-cell-bonfire");
+              cell.textContent = "🔥";
+            } else {
+              cell.classList.add("battle-cell-empty");
+            }
+          } else if (uid === currentUserId) {
+            cell.classList.add("battle-cell-me");
+            cell.textContent = "🧍";
+          } else {
+            cell.classList.add("battle-cell-other");
+            cell.textContent = "👤";
+          }
+          battleMapEl.appendChild(cell);
+        }
+      }
+    }
+
+    function renderCurrentPlayerPanel() {
+      const me = getMyState();
+      if (!me) {
+        playerPanelBodyEl.innerHTML = "未登录";
+        return;
+      }
+      const full = playerStates.find((p) => p.user_id === me.user_id) || me;
+      const displayName = (full.name && String(full.name).trim()) ||
+        (currentPlayerName && String(currentPlayerName).trim()) ||
+        "unknown";
+      const hp = Number(full.hp || 0);
+      const hpMax = Math.max(hp, 1);
+      const level = Number(full.level || 1);
+      const exp = Number(full.exp || 0);
+      const expMax = Math.max(100, level * 100);
+      const moveTimeMs = Number(full.move_time_limit_ms || 0);
+      playerPanelBodyEl.innerHTML =
+        `<div class="panel-head"><strong>👤 ${displayName}</strong>` +
+        `<span class="pill">F${Number(full.floor || 1)} 📍${Number(me.x)},${Number(me.y)}</span></div>` +
+        statBarHtml("❤️", "生命", hp, hpMax, "stat-fill-hp") +
+        statBarHtml("✨", "经验", exp, expMax, "stat-fill-exp") +
+        `<div class="player-panel-row">⚔️ 攻击: ${Number(full.atk || 0)}</div>` +
+        `<div class="player-panel-row">🛡️ 防御: ${Number(full.def || 0)}</div>` +
+        `<div class="player-panel-row">🏅 等级: ${level}</div>` +
+        `<div class="player-panel-row">⏱️ 可转珠: ${(moveTimeMs / 1000).toFixed(1)}s</div>` +
+        `<div class="player-panel-row">🗝️ 钥匙: ${full.has_key ? "有" : "无"}</div>`;
+    }
+
+    function renderOnlinePlayers(playerIds, players) {
+      hallSummaryEl.textContent = `在线人数: ${playerIds.length}`;
+      onlineListEl.innerHTML = "";
+      if (!playerIds.length) {
+        const li = document.createElement("li");
+        li.textContent = "暂无在线用户";
+        onlineListEl.appendChild(li);
+        renderBattleMap([]);
+        return;
+      }
+      playerIds.forEach((playerId) => {
+        const li = document.createElement("li");
+        const pos = players.find((it) => it.user_id === playerId);
+        if (pos) {
+          const isMe = currentUserId != null && playerId === currentUserId;
+          const displayName = (pos.name && String(pos.name).trim()) ||
+            (isMe ? currentPlayerName : "") ||
+            "unknown";
+          li.innerHTML =
+            `<span class="online-main">${isMe ? "🟢" : "🔴"} ${displayName}</span>` +
+            `<span class="online-sub">❤️${Number(pos.hp || 0)} ⚔️${Number(pos.atk || 0)} 🛡️${Number(pos.def || 0)} ` +
+            `🏅${Number(pos.level || 0)} F${Number(pos.floor || 1)} (${pos.x},${pos.y})</span>`;
+        } else {
+          li.textContent = `👤 playerId: ${playerId}`;
+        }
+        onlineListEl.appendChild(li);
+      });
+      renderBattleMap(players);
+      renderCurrentPlayerPanel();
+    }
+
+    function buildFrameInputMessage() {
+      return JSON.stringify({
+        msg_id: 3,
+        type: "FrameInputReq",
+        frame_id: frameId++,
+        input_bits: Number(inputBits.value),
+        timestamp_ms: Date.now()
+      });
+    }
+
+    function sendOneFrameInput() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        log("未连接，无法发送", "WARN");
+        return;
+      }
+      const msg = buildFrameInputMessage();
+      ws.send(msg);
+      log(`发送: ${msg}`);
+    }
+
+    function renderSnippet() {
+      snippetEl.textContent =
+`# PowerShell 外网连通测试
+Test-NetConnection 8.148.183.133 -Port 5000
+
+# Linux 客户端直连（TCP）
+/root/myMMoServer/build/mmo_client 8.148.183.133 5000
+
+// 浏览器侧（本页）发送示例 JSON（用于 ws 网关调试）
+{
+  "msg_id": 3,
+  "type": "FrameInputReq",
+  "frame_id": 12,
+  "input_bits": 2,
+  "timestamp_ms": 1777389999000
+}
+
+// 预期接收（FrameUpdateNtf）示意
+{
+  "msg_id": 4,
+  "type": "FrameUpdateNtf",
+  "frame_id": 12,
+  "inputs": [
+    { "player_id": 1001, "input_bits": 2 }
+  ]
+}`;
+    }
+
+    function connectWs() {
+      manualClose = false;
+      const url = wsUrlEl.value.trim();
+      if (!url) {
+        log("WebSocket 地址不能为空", "ERR");
+        return;
+      }
+      try {
+        ws = new WebSocket(url);
+      } catch (e) {
+        log(`创建连接失败: ${e.message}`, "ERR");
+        return;
+      }
+      ws.onopen = () => {
+        setDefeatedLock(false);
+        log(`已连接: ${url}`, "OK");
+        loggedIn = false;
+        currentUserId = null;
+        loginStatusEl.textContent = "连接成功，请登录";
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        updateButtons();
+        updateMoveArrows();
+      };
+      ws.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.type === "LobbyStateNtf") {
+            playerStates = Array.isArray(msg.players) ? msg.players : [];
+            mapObjects = Array.isArray(msg.map_objects) ? msg.map_objects : [];
+            if (currentUserId != null) {
+              const me = playerStates.find((p) => p.user_id === currentUserId);
+              if (me && me.name && String(me.name).trim()) {
+                currentPlayerName = String(me.name).trim();
+              }
+            }
+            resetMyPredictionToAuthoritative();
+            pendingMoveFrameId = null;
+            // No frame id in lobby state; keep current frameId as-is.
+            renderOnlinePlayers(
+              Array.isArray(msg.online_player_ids) ? msg.online_player_ids : [],
+              playerStates
+            );
+            updateMoveArrows();
+          } else if (msg.type === "FrameUpdateNtf") {
+            const serverFrame = Number(msg.frame_id || 0);
+            playerStates = Array.isArray(msg.players) ? msg.players : playerStates;
+            mapObjects = Array.isArray(msg.map_objects) ? msg.map_objects : mapObjects;
+            if (currentUserId != null) {
+              const me = playerStates.find((p) => p.user_id === currentUserId);
+              if (me && me.name && String(me.name).trim()) {
+                currentPlayerName = String(me.name).trim();
+              }
+            }
+            frameId = serverFrame + kInputDelayFrames;
+            resetMyPredictionToAuthoritative();
+            if (pendingMoveFrameId != null && serverFrame === pendingMoveFrameId) {
+              pendingMoveFrameId = null;
+            }
+            renderOnlinePlayers(
+              playerStates.map((it) => it.user_id),
+              playerStates
+            );
+            const nowMs = Date.now();
+            if (nowMs - lastFrameNtfLogMs >= kFrameNtfLogEveryMs) {
+              lastFrameNtfLogMs = nowMs;
+              log(`帧同步 frame_id=${Number(msg.frame_id || 0)} move_count=${(msg.inputs || []).length}`);
+            }
+            updateMoveArrows();
+          } else if (msg.type === "BattleStartNtf") {
+            inBattle = true;
+            battleState = Object.assign({}, msg, {
+              monster_hp_max: Number(msg.monster_hp || 0),
+              player_hp_max: Number(msg.player_hp || 0),
+              deadline_ms: 0
+            });
+            battleDragPath = [];
+            battleDragging = false;
+            battleModalEl.classList.remove("battle-hidden");
+            renderBattleInfo();
+            renderBattleBoard();
+            startBattleTimer();
+            updateMoveArrows();
+            log(`进入战斗: ${msg.monster_name || "monster"}`, "OK");
+          } else if (msg.type === "BattleResolveNtf") {
+            battleSubmitting = false;
+            if (!inBattle || !battleState) {
+              return;
+            }
+            if (!msg.ok) {
+              battleLastSubmitBoard = null;
+              log(`战斗结算失败: ${msg.reason || "unknown"}`, "ERR");
+              return;
+            }
+            const oldBoard = Array.isArray(battleLastSubmitBoard)
+              ? battleLastSubmitBoard.slice()
+              : (Array.isArray(battleState.board_orbs) ? battleState.board_orbs.slice() : []);
+            const newBoard = Array.isArray(msg.board_orbs) ? msg.board_orbs.slice() : oldBoard.slice();
+            battleLastSubmitBoard = null;
+            battleState.monster_hp = Number(msg.monster_hp || 0);
+            battleState.player_hp = Number(msg.player_hp || 0);
+            battleState.monster_hp_max = Math.max(
+              Number(battleState.monster_hp_max || 0),
+              Number(msg.monster_hp || 0)
+            );
+            battleState.player_hp_max = Math.max(
+              Number(battleState.player_hp_max || 0),
+              Number(msg.player_hp || 0)
+            );
+            battleState.board_orbs = Array.isArray(msg.board_orbs) ? msg.board_orbs : battleState.board_orbs;
+            battleState.deadline_ms = 0;
+            renderBattleInfo();
+            startBattleResolveAnimation(oldBoard, newBoard, Number(msg.cleared_orb_count || 0));
+            playBattleImpactEffects(Number(msg.player_damage || 0), Number(msg.monster_damage || 0));
+            log(`战斗结算: 消除=${Number(msg.cleared_orb_count || 0)} ` +
+              `我方伤害=${Number(msg.player_damage || 0)} ` +
+              `怪物反击=${Number(msg.monster_damage || 0)} ` +
+              `恢复=${Number(msg.healed_hp || 0)}`, "OK");
+          } else if (msg.type === "BattleEndNtf") {
+            battleEndPending = true;
+            const resultText = msg.victory
+              ? `你击杀了${(battleState && battleState.monster_name) || "怪物"}，获得经验${Number(msg.reward_exp || 0)}`
+              : `你被${(battleState && battleState.monster_name) || "怪物"}击败了`;
+            if (!msg.victory) {
+              setDefeatedLock(true);
+              btnBattleEndConfirm.textContent = "复活";
+            }
+            if (msg.victory) {
+              btnBattleEndConfirm.textContent = "确定";
+            }
+            battleEndTextEl.textContent = resultText;
+            battleEndBoxEl.classList.remove("battle-hidden");
+            log(`战斗结束: ${msg.victory ? "胜利" : "失败"} 奖励exp=${Number(msg.reward_exp || 0)}`, "OK");
+          } else if (msg.type === "BattleEventNtf") {
+            let line = String(msg.text || "");
+            if (!line) {
+              const attacker = String(msg.attacker || "玩家");
+              const target = String(msg.target || "目标");
+              const typeId = Number(msg.event_type || 0);
+              if (typeId === 1) {
+                line = `${attacker}攻击了${target} 造成了${Number(msg.damage || 0)}伤害`;
+              } else if (typeId === 2) {
+                line = `${attacker} 消灭了${target}`;
+              } else if (typeId === 3) {
+                line = `${attacker} 被${target}击败了`;
+              }
+            }
+            appendBattleFeed(line);
+          } else if (msg.type === "GatewayConnected") {
+            log(`网关已连接，当前IP: ${msg.client_ip || "unknown"}`, "OK");
+          } else if (msg.type === "GatewayError") {
+            if (resetReqTimer) {
+              clearTimeout(resetReqTimer);
+              resetReqTimer = null;
+            }
+            setNameStatusEl.textContent = `网关错误: ${msg.message || "unknown"}`;
+            log(`网关错误: ${msg.message || "unknown"}`, "ERR");
+          } else if (msg.type === "TcpError") {
+            if (resetReqTimer) {
+              clearTimeout(resetReqTimer);
+              resetReqTimer = null;
+            }
+            setNameStatusEl.textContent = `TCP错误: ${msg.message || "unknown"}`;
+            log(`TCP错误: ${msg.message || "unknown"}`, "ERR");
+          } else if (msg.type === "LoginRsp") {
+            if (msg.ok) {
+              setDefeatedLock(false);
+              loggedIn = true;
+              loginStatusEl.textContent = `已登录: user_id=${msg.user_id} ${msg.is_new_user ? "(新注册)" : ""}`;
+              currentUserId = msg.user_id;
+              currentPlayerName = "";
+              resetMyPredictionToAuthoritative();
+              pendingMoveFrameId = null;
+              // Keep frameId pointing to "frame after the first FrameUpdateNtf"
+              localStorage.setItem("mmo_account", accountEl.value.trim());
+              localStorage.setItem("mmo_password", passwordEl.value);
+              log(`登录成功，进入大厅 user_id=${msg.user_id}`, "OK");
+            } else {
+              loggedIn = false;
+              currentUserId = null;
+              myPredPos = null;
+              pendingMoveFrameId = null;
+              loginStatusEl.textContent = `登录失败: ${msg.reason || "unknown"}`;
+              log(`登录失败: ${msg.reason || "unknown"}`, "ERR");
+            }
+            updateButtons();
+            updateMoveArrows();
+          } else if (msg.type === "SetNameRsp") {
+            if (msg.ok) {
+              setNameStatusEl.textContent = `设置成功: ${msg.name}`;
+              playerNameEl.value = msg.name || "";
+              currentPlayerName = String(msg.name || "").trim();
+              if (currentUserId != null) {
+                let found = false;
+                playerStates = playerStates.map((p) => {
+                  if (p.user_id !== currentUserId) {
+                    return p;
+                  }
+                  found = true;
+                  return Object.assign({}, p, { name: msg.name || p.name });
+                });
+                if (!found) {
+                  // Fallback: if current player isn't in local state yet, keep UI stable.
+                  playerStates.push({
+                    user_id: currentUserId,
+                    name: msg.name || "",
+                    x: 0,
+                    y: 0,
+                    floor: 1,
+                    hp: 0,
+                    atk: 0,
+                    def: 0,
+                    level: 0,
+                    exp: 0,
+                    has_key: false
+                  });
+                }
+                renderOnlinePlayers(
+                  playerStates.map((it) => it.user_id),
+                  playerStates
+                );
+              }
+              log(`设置名称成功: ${msg.name}`, "OK");
+            } else {
+              setNameStatusEl.textContent = `设置失败: ${msg.reason || "unknown"}`;
+              log(`设置名称失败: ${msg.reason || "unknown"}`, "ERR");
+            }
+          } else if (msg.type === "ResetPlayerRsp") {
+            if (resetReqTimer) {
+              clearTimeout(resetReqTimer);
+              resetReqTimer = null;
+            }
+            if (msg.ok) {
+              setNameStatusEl.textContent = "重置成功";
+              log("重置属性成功，等待大厅/帧同步刷新坐标和属性", "OK");
+              if (revivePending) {
+                revivePending = false;
+                setDefeatedLock(false);
+                leaveBattleUi();
+              }
+            } else {
+              setNameStatusEl.textContent = `重置失败: ${msg.reason || "unknown"}`;
+              log(`重置属性失败: ${msg.reason || "unknown"}`, "ERR");
+              if (revivePending) {
+                revivePending = false;
+              }
+            }
+          } else {
+            log(`接收: ${evt.data}`);
+          }
+        } catch (_) {
+          log(`接收: ${evt.data}`);
+        }
+      };
+      ws.onerror = () => {
+        log("连接异常，请确认 ws 网关是否可达", "ERR");
+      };
+      ws.onclose = () => {
+        log("连接关闭", "WARN");
+        ws = null;
+        loggedIn = false;
+        currentUserId = null;
+        currentPlayerName = "";
+        myPredPos = null;
+        loginStatusEl.textContent = "连接断开";
+        setNameStatusEl.textContent = "";
+        playerStates = [];
+        mapObjects = [];
+        battleFeedLines = [];
+        battleFeedBodyEl.innerHTML = "暂无播报";
+        leaveBattleUi();
+        renderOnlinePlayers([], []);
+        updateMoveArrows();
+        if (loopTimer) {
+          clearInterval(loopTimer);
+          loopTimer = null;
+        }
+        if (!manualClose && !reconnectTimer) {
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            connectWs();
+          }, 2000);
+        }
+        updateButtons();
+      };
+      updateButtons();
+    }
+
+    btnConnect.addEventListener("click", connectWs);
+    btnLogin.addEventListener("click", sendLogin);
+    btnSetName.addEventListener("click", sendSetName);
+    btnResetAttr.addEventListener("click", sendResetAttr);
+
+    btnClose.addEventListener("click", () => {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (ws) {
+        manualClose = true;
+        ws.close();
+      }
+    });
+
+    btnSendOne.addEventListener("click", sendOneFrameInput);
+
+    btnStartLoop.addEventListener("click", () => {
+      if (loopTimer) {
+        return;
+      }
+      loopTimer = setInterval(sendOneFrameInput, 100);
+      log("开始 10FPS 连发");
+      updateButtons();
+    });
+
+    btnStopLoop.addEventListener("click", () => {
+      if (loopTimer) {
+        clearInterval(loopTimer);
+        loopTimer = null;
+        log("停止连发");
+      }
+      updateButtons();
+    });
+
+    btnClear.addEventListener("click", () => {
+      logEl.textContent = "";
+    });
+
+    document.addEventListener("mouseup", () => {
+      if (!battleDragging) return;
+      if (battleEndPending) {
+        battleDragging = false;
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      battleDragging = false;
+      if (!inBattle || !battleState || !ws || ws.readyState !== WebSocket.OPEN) {
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      if (battleDragPath.length < 1) {
+        log("请先选择至少1个珠子", "WARN");
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      submitBattlePath("提交本次拖拽路径");
+      battleHoverCell = null;
+    });
+
+    document.addEventListener("mousemove", (evt) => {
+      if (!battleDragging) return;
+      battleDragMouseX = evt.clientX;
+      battleDragMouseY = evt.clientY;
+      const cell = getBattleCellByMouse(evt.clientX, evt.clientY);
+      if (!battleHoverCell || !cell || battleHoverCell.x !== cell.x || battleHoverCell.y !== cell.y) {
+        battleHoverCell = cell;
+        tryExtendBattlePathToCell(cell);
+      }
+      const ghost = document.getElementById("battleOrbGhost");
+      if (ghost) {
+        ghost.style.left = `${battleDragMouseX}px`;
+        ghost.style.top = `${battleDragMouseY}px`;
+      }
+    });
+
+    document.addEventListener("touchmove", (evt) => {
+      if (battlePointerId !== null) return;
+      if (!battleDragging) return;
+      evt.preventDefault();
+      const touch = evt.touches && evt.touches[0];
+      if (!touch) return;
+      battleDragMouseX = touch.clientX;
+      battleDragMouseY = touch.clientY;
+      const cell = getBattleCellByMouse(touch.clientX, touch.clientY);
+      if (!battleHoverCell || !cell || battleHoverCell.x !== cell.x || battleHoverCell.y !== cell.y) {
+        battleHoverCell = cell;
+        tryExtendBattlePathToCell(cell);
+      }
+      const ghost = document.getElementById("battleOrbGhost");
+      if (ghost) {
+        ghost.style.left = `${battleDragMouseX}px`;
+        ghost.style.top = `${battleDragMouseY}px`;
+      }
+    }, { passive: false });
+
+    document.addEventListener("touchend", (evt) => {
+      if (battlePointerId !== null) return;
+      if (!battleDragging) return;
+      evt.preventDefault();
+      battleDragging = false;
+      if (battleEndPending) {
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      if (!inBattle || !battleState || !ws || ws.readyState !== WebSocket.OPEN) {
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      if (battleDragPath.length < 1) {
+        log("请先选择至少1个珠子", "WARN");
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      submitBattlePath("提交本次拖拽路径");
+      battleHoverCell = null;
+    }, { passive: false });
+
+    document.addEventListener("touchcancel", () => {
+      if (battlePointerId !== null) return;
+      if (!battleDragging) return;
+      battleDragging = false;
+      battleDragPath = [];
+      battleHoverCell = null;
+      renderBattleBoard();
+    });
+
+    document.addEventListener("pointermove", (evt) => {
+      if (!battleDragging || battlePointerId === null || evt.pointerId !== battlePointerId) return;
+      evt.preventDefault();
+      battleDragMouseX = evt.clientX;
+      battleDragMouseY = evt.clientY;
+      const cell = getBattleCellByMouse(evt.clientX, evt.clientY);
+      if (!battleHoverCell || !cell || battleHoverCell.x !== cell.x || battleHoverCell.y !== cell.y) {
+        battleHoverCell = cell;
+        tryExtendBattlePathToCell(cell);
+      }
+      const ghost = document.getElementById("battleOrbGhost");
+      if (ghost) {
+        ghost.style.left = `${battleDragMouseX}px`;
+        ghost.style.top = `${battleDragMouseY}px`;
+      }
+    });
+
+    document.addEventListener("pointerup", (evt) => {
+      if (battlePointerId === null || evt.pointerId !== battlePointerId) return;
+      evt.preventDefault();
+      battlePointerId = null;
+      if (!battleDragging) return;
+      battleDragging = false;
+      if (battleEndPending) {
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      if (!inBattle || !battleState || !ws || ws.readyState !== WebSocket.OPEN) {
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      if (battleDragPath.length < 1) {
+        battleDragPath = [];
+        renderBattleBoard();
+        return;
+      }
+      submitBattlePath("提交本次拖拽路径");
+      battleHoverCell = null;
+    });
+
+    document.addEventListener("pointercancel", (evt) => {
+      if (battlePointerId === null || evt.pointerId !== battlePointerId) return;
+      battlePointerId = null;
+      if (!battleDragging) return;
+      battleDragging = false;
+      battleDragPath = [];
+      battleHoverCell = null;
+      renderBattleBoard();
+    });
+
+    battleBoardEl.addEventListener("contextmenu", (evt) => {
+      evt.preventDefault();
+    });
+    battleBoardEl.addEventListener("selectstart", (evt) => {
+      evt.preventDefault();
+    });
+
+    btnBattleEndConfirm.addEventListener("click", () => {
+      if (defeatedLocked) {
+        revivePending = true;
+        sendResetAttr();
+        return;
+      }
+      leaveBattleUi();
+    });
+
+    renderSnippet();
+    renderOnlinePlayers([], []);
+    updateMoveArrows();
+    const savedAccount = localStorage.getItem("mmo_account");
+    const savedPassword = localStorage.getItem("mmo_password");
+    if (savedAccount) {
+      accountEl.value = savedAccount;
+    }
+    if (savedPassword) {
+      passwordEl.value = savedPassword;
+    }
+    updateButtons();
+    connectWs();
+  </script>
+</body>
+</html>

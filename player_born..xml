@@ -1,0 +1,7 @@
+<player_born>
+  <life>100</life>
+  <attack>20</attack>
+  <defense>10</defense>
+  <level>1</level>
+  <exp>0</exp>
+</player_born>

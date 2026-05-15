@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MMO Map Editor</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 16px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .left {
+      flex: 1;
+      min-width: 560px;
+    }
+    .right {
+      width: 340px;
+    }
+    h1, h2, h3 {
+      margin: 0 0 10px 0;
+      font-weight: 600;
+    }
+    .hint {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(10, 48px);
+      grid-template-rows: repeat(10, 48px);
+      gap: 4px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      width: fit-content;
+    }
+    .cell {
+      width: 48px;
+      height: 48px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      background: #0b1220;
+      color: #cbd5e1;
+      text-align: center;
+      line-height: 1.1;
+      padding: 2px;
+      box-sizing: border-box;
+    }
+    .cell-empty { background: #0b1220; }
+    .cell-wall { background: #3f3f46; color: #fafafa; }
+    .cell-door { background: #7c2d12; color: #ffedd5; }
+    .cell-key { background: #854d0e; color: #fef3c7; }
+    .cell-monster { background: #7f1d1d; color: #fee2e2; }
+    .cell-chest { background: #78350f; color: #fde68a; }
+    .cell-selected {
+      outline: 2px solid #60a5fa;
+      outline-offset: 1px;
+    }
+    .type-list {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .type-btn {
+      border: 1px solid #475569;
+      background: #0b1220;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      text-align: left;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .type-btn.active {
+      border-color: #10b981;
+      background: #064e3b;
+      color: #86efac;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .row label {
+      width: 74px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .row input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      background: #0b1220;
+      color: #e2e8f0;
+      padding: 6px 8px;
+    }
+    .row button {
+      border: 1px solid #475569;
+      border-radius: 8px;
+      background: #0b1220;
+      color: #e2e8f0;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    button.action {
+      border: 1px solid #475569;
+      border-radius: 8px;
+      background: #0b1220;
+      color: #e2e8f0;
+      padding: 8px 10px;
+      cursor: pointer;
+      margin-right: 8px;
+      margin-top: 6px;
+    }
+    .status {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+    pre {
+      margin-top: 12px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      max-height: 300px;
+      overflow: auto;
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card left">
+      <h1>Map Editor (10x10)</h1>
+      <div class="hint">
+        Choose a tile type on the right, then click the grid to place it.<br />
+        Use Erase to clear a tile. Save exported JSON to `configs/map_10x10.json`.
+      </div>
+      <div class="row">
+        <label for="floorNo">Floor</label>
+        <input id="floorNo" type="number" value="1" min="1" />
+        <button id="btnFloorLoad">Load Floor</button>
+      </div>
+      <div id="grid"></div>
+      <button class="action" id="btnExport">Export JSON</button>
+      <button class="action" id="btnDownload">Download map_10x10.json</button>
+      <button class="action" id="btnUpload">Upload to Server</button>
+      <button class="action" id="btnClear">Clear Map</button>
+      <div class="status" id="uploadStatus"></div>
+      <pre id="output"></pre>
+    </div>
+
+    <div class="card right">
+      <h2>Placeable Types</h2>
+      <div class="type-list" id="typeList"></div>
+
+      <h3>Monster Config</h3>
+      <div class="hint">These fields are used when placing a monster tile.</div>
+      <div class="row"><label for="mName">Name</label><input id="mName" value="Slime" /></div>
+      <div class="row"><label for="mHp">HP</label><input id="mHp" type="number" value="100" /></div>
+      <div class="row"><label for="mAtk">ATK</label><input id="mAtk" type="number" value="20" /></div>
+      <div class="row"><label for="mDef">DEF</label><input id="mDef" type="number" value="10" /></div>
+      <div class="row"><label for="mLv">LV</label><input id="mLv" type="number" value="1" /></div>
+      <div class="row"><label for="mExp">EXP</label><input id="mExp" type="number" value="30" /></div>
+    </div>
+  </div>
+
+  <script>
+    const MAP_SIZE = 10;
+    const TYPES = [
+      { id: "erase", name: "Erase", cls: "cell-empty", short: "" },
+      { id: "wall", name: "Wall (blocked)", cls: "cell-wall", short: "W" },
+      { id: "door_locked", name: "Locked Door (needs key)", cls: "cell-door", short: "D" },
+      { id: "key", name: "Key (opens door)", cls: "cell-key", short: "K" },
+      { id: "monster", name: "Monster (configurable)", cls: "cell-monster", short: "M" },
+      { id: "chest", name: "Chest (openable)", cls: "cell-chest", short: "C" },
+      { id: "stair_up", name: "Stair Up", cls: "cell-key", short: "U" },
+      { id: "stair_down", name: "Stair Down", cls: "cell-door", short: "D" },
+      { id: "respawn", name: "Respawn Point", cls: "cell-monster", short: "R" },
+      { id: "bonfire", name: "Bonfire (heal HP)", cls: "cell-key", short: "B" }
+    ];
+
+    const gridEl = document.getElementById("grid");
+    const typeListEl = document.getElementById("typeList");
+    const outputEl = document.getElementById("output");
+    const btnExport = document.getElementById("btnExport");
+    const btnDownload = document.getElementById("btnDownload");
+    const btnUpload = document.getElementById("btnUpload");
+    const btnClear = document.getElementById("btnClear");
+    const uploadStatusEl = document.getElementById("uploadStatus");
+    const floorNoEl = document.getElementById("floorNo");
+    const btnFloorLoad = document.getElementById("btnFloorLoad");
+
+    const monsterInputs = {
+      name: document.getElementById("mName"),
+      hp: document.getElementById("mHp"),
+      atk: document.getElementById("mAtk"),
+      def: document.getElementById("mDef"),
+      level: document.getElementById("mLv"),
+      exp: document.getElementById("mExp")
+    };
+
+    let currentType = "wall";
+    const floorMaps = new Map();
+    let currentFloor = 1;
+
+    function buildEmptyFloor() {
+      return Array.from({ length: MAP_SIZE }, () =>
+        Array.from({ length: MAP_SIZE }, () => ({ type: "empty" }))
+      );
+    }
+
+    function getCurrentMapData() {
+      if (!floorMaps.has(currentFloor)) {
+        floorMaps.set(currentFloor, buildEmptyFloor());
+      }
+      return floorMaps.get(currentFloor);
+    }
+
+    function getTypeMeta(typeId) {
+      return TYPES.find((t) => t.id === typeId) || TYPES[0];
+    }
+
+    function toInt(v, fallback) {
+      const n = parseInt(v, 10);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function currentMonsterConfig() {
+      return {
+        name: String(monsterInputs.name.value || "Monster").trim() || "Monster",
+        hp: toInt(monsterInputs.hp.value, 100),
+        atk: toInt(monsterInputs.atk.value, 20),
+        def: toInt(monsterInputs.def.value, 10),
+        level: toInt(monsterInputs.level.value, 1),
+        exp: toInt(monsterInputs.exp.value, 0)
+      };
+    }
+
+    function renderTypeButtons() {
+      typeListEl.innerHTML = "";
+      TYPES.forEach((t) => {
+        const btn = document.createElement("button");
+        btn.className = "type-btn" + (t.id === currentType ? " active" : "");
+        btn.textContent = t.name;
+        btn.addEventListener("click", () => {
+          currentType = t.id;
+          renderTypeButtons();
+        });
+        typeListEl.appendChild(btn);
+      });
+    }
+
+    function applyCell(x, y) {
+      const mapData = getCurrentMapData();
+      if (currentType === "erase") {
+        mapData[y][x] = { type: "empty" };
+        return;
+      }
+      if (currentType === "monster") {
+        mapData[y][x] = {
+          type: "monster",
+          monster: currentMonsterConfig()
+        };
+        return;
+      }
+      mapData[y][x] = { type: currentType };
+    }
+
+    function renderGrid() {
+      const mapData = getCurrentMapData();
+      gridEl.innerHTML = "";
+      for (let y = 0; y < MAP_SIZE; y += 1) {
+        for (let x = 0; x < MAP_SIZE; x += 1) {
+          const cellData = mapData[y][x];
+          const typeId = cellData.type === "empty" ? "erase" : cellData.type;
+          const meta = getTypeMeta(typeId);
+          const cell = document.createElement("div");
+          cell.className = `cell ${meta.cls}`;
+          if (cellData.type === "monster") {
+            cell.textContent = `${meta.short}\nLv${cellData.monster.level}`;
+          } else {
+            cell.textContent = meta.short;
+          }
+          cell.title = `(${x},${y}) ${meta.name}`;
+          cell.addEventListener("click", () => {
+            applyCell(x, y);
+            renderGrid();
+          });
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    function buildMapJsonText() {
+      const result = {
+        floors: []
+      };
+      const floors = Array.from(floorMaps.keys()).sort((a, b) => a - b);
+      floors.forEach((floorNo) => {
+        const mapData = floorMaps.get(floorNo);
+        const tiles = [];
+        for (let y = 0; y < MAP_SIZE; y += 1) {
+          for (let x = 0; x < MAP_SIZE; x += 1) {
+            const cell = mapData[y][x];
+            if (cell.type === "empty") {
+              continue;
+            }
+            const out = { x, y, type: cell.type };
+            if (cell.type === "monster" && cell.monster) {
+              out.name = cell.monster.name;
+              out.hp = cell.monster.hp;
+              out.atk = cell.monster.atk;
+              out.def = cell.monster.def;
+              out.level = cell.monster.level;
+              out.exp = cell.monster.exp;
+            }
+            tiles.push(out);
+          }
+        }
+        result.floors.push({
+          floor: floorNo,
+          width: MAP_SIZE,
+          height: MAP_SIZE,
+          tiles
+        });
+      });
+      return JSON.stringify(result, null, 2);
+    }
+
+    function exportMapJson() {
+      outputEl.textContent = buildMapJsonText();
+    }
+
+    function downloadMapJson() {
+      const text = buildMapJsonText();
+      outputEl.textContent = text;
+      const blob = new Blob([text], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "map_10x10.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function clearMap() {
+      const mapData = getCurrentMapData();
+      for (let y = 0; y < MAP_SIZE; y += 1) {
+        for (let x = 0; x < MAP_SIZE; x += 1) {
+          mapData[y][x] = { type: "empty" };
+        }
+      }
+      renderGrid();
+      outputEl.textContent = "";
+    }
+
+    function getUploadUrl() {
+      const protocol = window.location.protocol === "https:" ? "https:" : "http:";
+      const host = window.location.hostname || "127.0.0.1";
+      return `${protocol}//${host}:5001/upload_map`;
+    }
+
+    async function uploadMapToServer() {
+      const text = buildMapJsonText();
+      outputEl.textContent = text;
+      uploadStatusEl.textContent = "Uploading...";
+      try {
+        const resp = await fetch(getUploadUrl(), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: text
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          throw new Error(data.reason || `upload failed: HTTP ${resp.status}`);
+        }
+        uploadStatusEl.textContent = `Upload success: ${data.path}`;
+      } catch (err) {
+        uploadStatusEl.textContent = `Upload failed: ${err.message || "unknown error"}`;
+      }
+    }
+
+    btnExport.addEventListener("click", exportMapJson);
+    btnDownload.addEventListener("click", downloadMapJson);
+    btnUpload.addEventListener("click", uploadMapToServer);
+    btnClear.addEventListener("click", clearMap);
+    btnFloorLoad.addEventListener("click", () => {
+      const floorNo = parseInt(floorNoEl.value, 10);
+      currentFloor = Number.isFinite(floorNo) && floorNo > 0 ? floorNo : 1;
+      floorNoEl.value = String(currentFloor);
+      renderGrid();
+    });
+
+    floorMaps.set(1, buildEmptyFloor());
+    renderTypeButtons();
+    renderGrid();
+  </script>
+</body>
+</html>

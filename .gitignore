@@ -1,0 +1,24 @@
+# CMake / C++
+/build/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.o
+*.a
+compile_commands.json
+
+# Node (ws_gateway)
+web/ws_gateway/node_modules/
+
+# Runtime / local
+run_pids/
+run_logs/
+*.log
+server.log
+server.out
+
+# Editor / OS
+.DS_Store
+*.swp
+*~
