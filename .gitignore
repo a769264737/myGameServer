@@ -22,3 +22,15 @@ server.out
 .DS_Store
 *.swp
 *~
+
+# Cocos client (mmo-cocos-client/)
+mmo-cocos-client/library/
+mmo-cocos-client/temp/
+mmo-cocos-client/local/
+mmo-cocos-client/build/
+mmo-cocos-client/profiles/
+mmo-cocos-client/.creator/
+mmo-cocos-client/node_modules/
+mmo-cocos-client/native/engine/android/**/*/assets
+mmo-cocos-client/.vscode/
+mmo-cocos-client/.idea/

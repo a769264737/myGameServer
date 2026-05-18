@@ -1,0 +1,12 @@
+{
+  "floors": [
+    {
+      "floor": 1,
+      "width": 10,
+      "height": 10,
+      "tiles": [
+        {"x": 9, "y": 9, "type": "stair_up"}
+      ]
+    }
+  ]
+}
