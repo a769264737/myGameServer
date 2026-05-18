@@ -1,16 +1,170 @@
 #include "auth/mongo_auth_store.h"
 
+#include "common/platform_utils.h"
+
+#include <cstdlib>
 #include <sstream>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 #include <vector>
 
+namespace {
+
+const char* kMongoInitScript =
+    "import os\n"
+    "from pymongo import MongoClient\n"
+    "uri = os.environ.get('MMO_MONGO_URI', 'mongodb://127.0.0.1:27017')\n"
+    "db_name = os.environ.get('MMO_MONGO_DB', 'game')\n"
+    "try:\n"
+    "    client = MongoClient(uri)\n"
+    "    db = client[db_name]\n"
+    "    client.admin.command('ping')\n"
+    "    print('OK')\n"
+    "except Exception:\n"
+    "    print('ERR')\n";
+
+const char* kMongoLoginScript =
+    "import os\n"
+    "import random\n"
+    "import time\n"
+    "from pymongo import MongoClient\n"
+    "from pymongo.errors import DuplicateKeyError\n"
+    "uri = os.environ['MMO_MONGO_URI']\n"
+    "db_name = os.environ['MMO_MONGO_DB']\n"
+    "account = os.environ['MMO_ACCOUNT']\n"
+    "password = os.environ['MMO_PASSWORD']\n"
+    "try:\n"
+    "    client = MongoClient(uri)\n"
+    "    db = client[db_name]\n"
+    "    col = db.users\n"
+    "    doc = col.find_one({'account': account})\n"
+    "    if doc is None:\n"
+    "        user_id = int(time.time()) * 1000000 + random.randint(1, 999999)\n"
+    "        try:\n"
+    "            col.insert({'_id': user_id, 'account': account, 'password': password, 'created_at': int(time.time())})\n"
+    "            print('OK|1|%d' % user_id)\n"
+    "        except DuplicateKeyError:\n"
+    "            doc = col.find_one({'account': account})\n"
+    "            if doc and doc.get('password') == password:\n"
+    "                print('OK|0|%d' % int(doc.get('_id', 0)))\n"
+    "            else:\n"
+    "                print('ERR|0|0|password mismatch')\n"
+    "    else:\n"
+    "        if doc.get('password') != password:\n"
+    "            print('ERR|0|0|password mismatch')\n"
+    "        else:\n"
+    "            print('OK|0|%d' % int(doc.get('_id', 0)))\n"
+    "except Exception:\n"
+    "    print('ERR|0|0|mongo unavailable')\n";
+
+const char* kMongoProfileScript =
+    "import os\n"
+    "from pymongo import MongoClient\n"
+    "uri = os.environ['MMO_MONGO_URI']\n"
+    "db_name = os.environ['MMO_MONGO_DB']\n"
+    "uid = int(os.environ['MMO_USER_ID'])\n"
+    "d_name = os.environ.get('MMO_DEF_NAME', '')\n"
+    "d_hp = int(os.environ.get('MMO_DEF_HP', '100'))\n"
+    "d_atk = int(os.environ.get('MMO_DEF_ATK', '20'))\n"
+    "d_def = int(os.environ.get('MMO_DEF_DEF', '10'))\n"
+    "d_level = int(os.environ.get('MMO_DEF_LEVEL', '1'))\n"
+    "d_exp = int(os.environ.get('MMO_DEF_EXP', '0'))\n"
+    "try:\n"
+    "    client = MongoClient(uri)\n"
+    "    col = client[db_name].users\n"
+    "    doc = col.find_one({'_id': uid})\n"
+    "    if doc is None:\n"
+    "        print('ERR|user not found')\n"
+    "    else:\n"
+    "        name = str(doc.get('name') or d_name)\n"
+    "        hp = int(doc.get('hp', d_hp))\n"
+    "        atk = int(doc.get('atk', d_atk))\n"
+    "        defense = int(doc.get('def', d_def))\n"
+    "        level = int(doc.get('level', d_level))\n"
+    "        exp = int(doc.get('exp', d_exp))\n"
+    "        col.update({'_id': uid}, {'$set': {\n"
+    "            'name': name,\n"
+    "            'hp': hp,\n"
+    "            'atk': atk,\n"
+    "            'def': defense,\n"
+    "            'level': level,\n"
+    "            'exp': exp\n"
+    "        }})\n"
+    "        print('OK|%s|%d|%d|%d|%d|%d' % (name.replace('|','_'), hp, atk, defense, level, exp))\n"
+    "except Exception:\n"
+    "    print('ERR|mongo unavailable')\n";
+
+const char* kMongoSetNameScript =
+    "import os\n"
+    "from pymongo import MongoClient\n"
+    "uri = os.environ['MMO_MONGO_URI']\n"
+    "db_name = os.environ['MMO_MONGO_DB']\n"
+    "uid = int(os.environ['MMO_USER_ID'])\n"
+    "new_name = os.environ['MMO_NEW_NAME']\n"
+    "try:\n"
+    "    client = MongoClient(uri)\n"
+    "    col = client[db_name].users\n"
+    "    ret = col.update({'_id': uid}, {'$set': {'name': new_name}})\n"
+    "    if int(ret.get('n', 0)) == 0:\n"
+    "        print('ERR|user not found')\n"
+    "    else:\n"
+    "        print('OK')\n"
+    "except Exception:\n"
+    "    print('ERR|mongo unavailable')\n";
+
+const char* kMongoUpdateProfileScript =
+    "import os\n"
+    "from pymongo import MongoClient\n"
+    "uri = os.environ['MMO_MONGO_URI']\n"
+    "db_name = os.environ['MMO_MONGO_DB']\n"
+    "uid = int(os.environ['MMO_USER_ID'])\n"
+    "name = os.environ.get('MMO_PROFILE_NAME', '')\n"
+    "hp = int(os.environ.get('MMO_PROFILE_HP', '0'))\n"
+    "atk = int(os.environ.get('MMO_PROFILE_ATK', '0'))\n"
+    "defense = int(os.environ.get('MMO_PROFILE_DEF', '0'))\n"
+    "level = int(os.environ.get('MMO_PROFILE_LEVEL', '0'))\n"
+    "exp = int(os.environ.get('MMO_PROFILE_EXP', '0'))\n"
+    "try:\n"
+    "    client = MongoClient(uri)\n"
+    "    col = client[db_name].users\n"
+    "    ret = col.update({'_id': uid}, {'$set': {\n"
+    "        'name': name,\n"
+    "        'hp': hp,\n"
+    "        'atk': atk,\n"
+    "        'def': defense,\n"
+    "        'level': level,\n"
+    "        'exp': exp\n"
+    "    }})\n"
+    "    if int(ret.get('n', 0)) == 0:\n"
+    "        print('ERR|user not found')\n"
+    "    else:\n"
+    "        print('OK')\n"
+    "except Exception:\n"
+    "    print('ERR|mongo unavailable')\n";
+
+bool SetMongoBaseEnv(const std::string& mongo_uri, const std::string& db_name) {
+    return PlatformSetEnv("MMO_MONGO_URI", mongo_uri.c_str()) &&
+           PlatformSetEnv("MMO_MONGO_DB", db_name.c_str());
+}
+
+}  // namespace
+
+namespace {
+
+bool ShouldUseMemoryAuth() {
+    const char* skip = std::getenv("MMO_SKIP_MONGO");
+    return skip != NULL && skip[0] == '1';
+}
+
+}  // namespace
+
 MongoAuthStore::MongoAuthStore(const std::string& mongo_uri, const std::string& db_name)
     : mongo_uri_(mongo_uri),
       db_name_(db_name),
       users_ns_(db_name + ".users"),
-      inited_(false) {}
+      inited_(false),
+      use_memory_(false) {}
 
 MongoAuthStore::~MongoAuthStore() {}
 
@@ -19,40 +173,26 @@ bool MongoAuthStore::Init(std::string* err) {
         return true;
     }
 
-    setenv("MMO_MONGO_URI", mongo_uri_.c_str(), 1);
-    setenv("MMO_MONGO_DB", db_name_.c_str(), 1);
-    const char* cmd =
-        "python3 - <<'PY'\n"
-        "import os\n"
-        "from pymongo import MongoClient\n"
-        "uri = os.environ.get('MMO_MONGO_URI', 'mongodb://127.0.0.1:27017')\n"
-        "db_name = os.environ.get('MMO_MONGO_DB', 'game')\n"
-        "try:\n"
-        "    client = MongoClient(uri)\n"
-        "    db = client[db_name]\n"
-        "    client.admin.command('ping')\n"
-        "    print('OK')\n"
-        "except Exception:\n"
-        "    print('ERR')\n"
-        "PY";
-    FILE* fp = popen(cmd, "r");
-    if (!fp) {
+    if (ShouldUseMemoryAuth()) {
+        use_memory_ = true;
+        inited_ = true;
+        return true;
+    }
+
+    if (!SetMongoBaseEnv(mongo_uri_, db_name_)) {
+        if (err) {
+            *err = "set mongo env failed";
+        }
+        return false;
+    }
+
+    std::string result;
+    int rc = -1;
+    if (!RunPythonScript(kMongoInitScript, &result, &rc)) {
         if (err) {
             *err = "run python init failed";
         }
         return false;
-    }
-    char out[256] = {0};
-    if (!fgets(out, sizeof(out), fp)) {
-        out[0] = '\0';
-    }
-    const int rc = pclose(fp);
-    std::string result(out);
-    if (!result.empty() && (result[result.size() - 1] == '\n' || result[result.size() - 1] == '\r')) {
-        while (!result.empty() &&
-               (result[result.size() - 1] == '\n' || result[result.size() - 1] == '\r')) {
-            result.resize(result.size() - 1);
-        }
     }
     if (rc != 0 || result != "OK") {
         if (err) {
@@ -69,6 +209,37 @@ bool MongoAuthStore::LoginOrRegister(const std::string& account,
                                      bool* is_new_user,
                                      uint64_t* user_id,
                                      std::string* reason) {
+    if (use_memory_) {
+        if (account.empty()) {
+            if (reason) *reason = "account is empty";
+            return false;
+        }
+        if (password.empty()) {
+            if (reason) *reason = "password is empty";
+            return false;
+        }
+        std::map<std::string, UserRecord>::iterator it = memory_users_.find(account);
+        if (it == memory_users_.end()) {
+            UserRecord record;
+            record.user_id = MakeUserId();
+            record.account = account;
+            record.password = password;
+            memory_users_[account] = record;
+            if (is_new_user) *is_new_user = true;
+            if (user_id) *user_id = record.user_id;
+            if (reason) *reason = "";
+            return true;
+        }
+        if (it->second.password != password) {
+            if (reason) *reason = "password mismatch";
+            return false;
+        }
+        if (is_new_user) *is_new_user = false;
+        if (user_id) *user_id = it->second.user_id;
+        if (reason) *reason = "";
+        return true;
+    }
+
     if (account.empty()) {
         if (reason) {
             *reason = "account is empty";
@@ -82,71 +253,30 @@ bool MongoAuthStore::LoginOrRegister(const std::string& account,
         return false;
     }
 
-    setenv("MMO_MONGO_URI", mongo_uri_.c_str(), 1);
-    setenv("MMO_MONGO_DB", db_name_.c_str(), 1);
-    setenv("MMO_ACCOUNT", account.c_str(), 1);
-    setenv("MMO_PASSWORD", password.c_str(), 1);
+    if (!SetMongoBaseEnv(mongo_uri_, db_name_) ||
+        !PlatformSetEnv("MMO_ACCOUNT", account.c_str()) ||
+        !PlatformSetEnv("MMO_PASSWORD", password.c_str())) {
+        if (reason) {
+            *reason = "set mongo env failed";
+        }
+        return false;
+    }
 
-    const char* cmd =
-        "python3 - <<'PY'\n"
-        "import os\n"
-        "import random\n"
-        "import time\n"
-        "from pymongo import MongoClient\n"
-        "from pymongo.errors import DuplicateKeyError\n"
-        "uri = os.environ['MMO_MONGO_URI']\n"
-        "db_name = os.environ['MMO_MONGO_DB']\n"
-        "account = os.environ['MMO_ACCOUNT']\n"
-        "password = os.environ['MMO_PASSWORD']\n"
-        "try:\n"
-        "    client = MongoClient(uri)\n"
-        "    db = client[db_name]\n"
-        "    col = db.users\n"
-        "    doc = col.find_one({'account': account})\n"
-        "    if doc is None:\n"
-        "        user_id = int(time.time()) * 1000000 + random.randint(1, 999999)\n"
-        "        try:\n"
-        "            col.insert({'_id': user_id, 'account': account, 'password': password, 'created_at': int(time.time())})\n"
-        "            print('OK|1|%d' % user_id)\n"
-        "        except DuplicateKeyError:\n"
-        "            doc = col.find_one({'account': account})\n"
-        "            if doc and doc.get('password') == password:\n"
-        "                print('OK|0|%d' % int(doc.get('_id', 0)))\n"
-        "            else:\n"
-        "                print('ERR|0|0|password mismatch')\n"
-        "    else:\n"
-        "        if doc.get('password') != password:\n"
-        "            print('ERR|0|0|password mismatch')\n"
-        "        else:\n"
-        "            print('OK|0|%d' % int(doc.get('_id', 0)))\n"
-        "except Exception:\n"
-        "    print('ERR|0|0|mongo unavailable')\n"
-        "PY";
-
-    FILE* fp = popen(cmd, "r");
-    if (!fp) {
+    std::string line;
+    int rc = -1;
+    if (!RunPythonScript(kMongoLoginScript, &line, &rc)) {
         if (reason) {
             *reason = "run python login failed";
         }
         return false;
     }
-
-    char out[1024] = {0};
-    if (!fgets(out, sizeof(out), fp)) {
-        out[0] = '\0';
-    }
-    const int rc = pclose(fp);
-    if (rc != 0 || out[0] == '\0') {
+    if (rc != 0 || line.empty()) {
         if (reason) {
             *reason = "mongo login script failed";
         }
         return false;
     }
 
-    std::string line(out);
-    while (!line.empty() && (line[line.size() - 1] == '\n' || line[line.size() - 1] == '\r')) {
-        line.resize(line.size() - 1);
-    }
     std::vector<std::string> parts;
     std::stringstream ss(line);
     std::string part;
@@ -183,6 +313,22 @@ bool MongoAuthStore::LoadPlayerProfile(uint64_t user_id,
                                        const PlayerProfile& defaults,
                                        PlayerProfile* out,
                                        std::string* reason) {
+    if (use_memory_) {
+        if (!out) {
+            if (reason) *reason = "out profile is null";
+            return false;
+        }
+        std::map<uint64_t, PlayerProfile>::iterator it = memory_profiles_.find(user_id);
+        if (it == memory_profiles_.end()) {
+            memory_profiles_[user_id] = defaults;
+            *out = defaults;
+        } else {
+            *out = it->second;
+        }
+        if (reason) *reason = "";
+        return true;
+    }
+
     if (!out) {
         if (reason) {
             *reason = "out profile is null";
@@ -190,14 +336,8 @@ bool MongoAuthStore::LoadPlayerProfile(uint64_t user_id,
         return false;
     }
 
-    setenv("MMO_MONGO_URI", mongo_uri_.c_str(), 1);
-    setenv("MMO_MONGO_DB", db_name_.c_str(), 1);
-
     char user_id_buf[64];
     snprintf(user_id_buf, sizeof(user_id_buf), "%llu", static_cast<unsigned long long>(user_id));
-    setenv("MMO_USER_ID", user_id_buf, 1);
-
-    setenv("MMO_DEF_NAME", defaults.name.c_str(), 1);
     char hp_buf[32];
     char atk_buf[32];
     char def_buf[32];
@@ -208,74 +348,36 @@ bool MongoAuthStore::LoadPlayerProfile(uint64_t user_id,
     snprintf(def_buf, sizeof(def_buf), "%u", defaults.def);
     snprintf(level_buf, sizeof(level_buf), "%u", defaults.level);
     snprintf(exp_buf, sizeof(exp_buf), "%llu", static_cast<unsigned long long>(defaults.exp));
-    setenv("MMO_DEF_HP", hp_buf, 1);
-    setenv("MMO_DEF_ATK", atk_buf, 1);
-    setenv("MMO_DEF_DEF", def_buf, 1);
-    setenv("MMO_DEF_LEVEL", level_buf, 1);
-    setenv("MMO_DEF_EXP", exp_buf, 1);
 
-    const char* cmd =
-        "python3 - <<'PY'\n"
-        "import os\n"
-        "from pymongo import MongoClient\n"
-        "uri = os.environ['MMO_MONGO_URI']\n"
-        "db_name = os.environ['MMO_MONGO_DB']\n"
-        "uid = int(os.environ['MMO_USER_ID'])\n"
-        "d_name = os.environ.get('MMO_DEF_NAME', '')\n"
-        "d_hp = int(os.environ.get('MMO_DEF_HP', '100'))\n"
-        "d_atk = int(os.environ.get('MMO_DEF_ATK', '20'))\n"
-        "d_def = int(os.environ.get('MMO_DEF_DEF', '10'))\n"
-        "d_level = int(os.environ.get('MMO_DEF_LEVEL', '1'))\n"
-        "d_exp = int(os.environ.get('MMO_DEF_EXP', '0'))\n"
-        "try:\n"
-        "    client = MongoClient(uri)\n"
-        "    col = client[db_name].users\n"
-        "    doc = col.find_one({'_id': uid})\n"
-        "    if doc is None:\n"
-        "        print('ERR|user not found')\n"
-        "    else:\n"
-        "        name = str(doc.get('name') or d_name)\n"
-        "        hp = int(doc.get('hp', d_hp))\n"
-        "        atk = int(doc.get('atk', d_atk))\n"
-        "        defense = int(doc.get('def', d_def))\n"
-        "        level = int(doc.get('level', d_level))\n"
-        "        exp = int(doc.get('exp', d_exp))\n"
-        "        col.update({'_id': uid}, {'$set': {\n"
-        "            'name': name,\n"
-        "            'hp': hp,\n"
-        "            'atk': atk,\n"
-        "            'def': defense,\n"
-        "            'level': level,\n"
-        "            'exp': exp\n"
-        "        }})\n"
-        "        print('OK|%s|%d|%d|%d|%d|%d' % (name.replace('|','_'), hp, atk, defense, level, exp))\n"
-        "except Exception:\n"
-        "    print('ERR|mongo unavailable')\n"
-        "PY";
+    if (!SetMongoBaseEnv(mongo_uri_, db_name_) ||
+        !PlatformSetEnv("MMO_USER_ID", user_id_buf) ||
+        !PlatformSetEnv("MMO_DEF_NAME", defaults.name.c_str()) ||
+        !PlatformSetEnv("MMO_DEF_HP", hp_buf) ||
+        !PlatformSetEnv("MMO_DEF_ATK", atk_buf) ||
+        !PlatformSetEnv("MMO_DEF_DEF", def_buf) ||
+        !PlatformSetEnv("MMO_DEF_LEVEL", level_buf) ||
+        !PlatformSetEnv("MMO_DEF_EXP", exp_buf)) {
+        if (reason) {
+            *reason = "set mongo env failed";
+        }
+        return false;
+    }
 
-    FILE* fp = popen(cmd, "r");
-    if (!fp) {
+    std::string line;
+    int rc = -1;
+    if (!RunPythonScript(kMongoProfileScript, &line, &rc)) {
         if (reason) {
             *reason = "run python profile failed";
         }
         return false;
     }
-    char out_line[1024] = {0};
-    if (!fgets(out_line, sizeof(out_line), fp)) {
-        out_line[0] = '\0';
-    }
-    const int rc = pclose(fp);
-    if (rc != 0 || out_line[0] == '\0') {
+    if (rc != 0 || line.empty()) {
         if (reason) {
             *reason = "mongo profile script failed";
         }
         return false;
     }
 
-    std::string line(out_line);
-    while (!line.empty() && (line[line.size() - 1] == '\n' || line[line.size() - 1] == '\r')) {
-        line.resize(line.size() - 1);
-    }
     std::vector<std::string> parts;
     std::stringstream ss(line);
     std::string part;
@@ -306,6 +408,16 @@ bool MongoAuthStore::LoadPlayerProfile(uint64_t user_id,
 }
 
 bool MongoAuthStore::UpdatePlayerName(uint64_t user_id, const std::string& name, std::string* reason) {
+    if (use_memory_) {
+        if (name.empty()) {
+            if (reason) *reason = "name is empty";
+            return false;
+        }
+        memory_profiles_[user_id].name = name;
+        if (reason) *reason = "";
+        return true;
+    }
+
     if (name.empty()) {
         if (reason) {
             *reason = "name is empty";
@@ -313,48 +425,24 @@ bool MongoAuthStore::UpdatePlayerName(uint64_t user_id, const std::string& name,
         return false;
     }
 
-    setenv("MMO_MONGO_URI", mongo_uri_.c_str(), 1);
-    setenv("MMO_MONGO_DB", db_name_.c_str(), 1);
     char user_id_buf[64];
     snprintf(user_id_buf, sizeof(user_id_buf), "%llu", static_cast<unsigned long long>(user_id));
-    setenv("MMO_USER_ID", user_id_buf, 1);
-    setenv("MMO_NEW_NAME", name.c_str(), 1);
+    if (!SetMongoBaseEnv(mongo_uri_, db_name_) ||
+        !PlatformSetEnv("MMO_USER_ID", user_id_buf) ||
+        !PlatformSetEnv("MMO_NEW_NAME", name.c_str())) {
+        if (reason) {
+            *reason = "set mongo env failed";
+        }
+        return false;
+    }
 
-    const char* cmd =
-        "python3 - <<'PY'\n"
-        "import os\n"
-        "from pymongo import MongoClient\n"
-        "uri = os.environ['MMO_MONGO_URI']\n"
-        "db_name = os.environ['MMO_MONGO_DB']\n"
-        "uid = int(os.environ['MMO_USER_ID'])\n"
-        "new_name = os.environ['MMO_NEW_NAME']\n"
-        "try:\n"
-        "    client = MongoClient(uri)\n"
-        "    col = client[db_name].users\n"
-        "    ret = col.update({'_id': uid}, {'$set': {'name': new_name}})\n"
-        "    if int(ret.get('n', 0)) == 0:\n"
-        "        print('ERR|user not found')\n"
-        "    else:\n"
-        "        print('OK')\n"
-        "except Exception:\n"
-        "    print('ERR|mongo unavailable')\n"
-        "PY";
-
-    FILE* fp = popen(cmd, "r");
-    if (!fp) {
+    std::string line;
+    int rc = -1;
+    if (!RunPythonScript(kMongoSetNameScript, &line, &rc)) {
         if (reason) {
             *reason = "run python set name failed";
         }
         return false;
-    }
-    char out_line[256] = {0};
-    if (!fgets(out_line, sizeof(out_line), fp)) {
-        out_line[0] = '\0';
-    }
-    const int rc = pclose(fp);
-    std::string line(out_line);
-    while (!line.empty() && (line[line.size() - 1] == '\n' || line[line.size() - 1] == '\r')) {
-        line.resize(line.size() - 1);
     }
     if (rc != 0 || line.empty()) {
         if (reason) {
@@ -380,8 +468,12 @@ bool MongoAuthStore::UpdatePlayerName(uint64_t user_id, const std::string& name,
 }
 
 bool MongoAuthStore::UpdatePlayerProfile(uint64_t user_id, const PlayerProfile& profile, std::string* reason) {
-    setenv("MMO_MONGO_URI", mongo_uri_.c_str(), 1);
-    setenv("MMO_MONGO_DB", db_name_.c_str(), 1);
+    if (use_memory_) {
+        memory_profiles_[user_id] = profile;
+        if (reason) *reason = "";
+        return true;
+    }
+
     char user_id_buf[64];
     char hp_buf[32];
     char atk_buf[32];
@@ -394,61 +486,28 @@ bool MongoAuthStore::UpdatePlayerProfile(uint64_t user_id, const PlayerProfile& 
     snprintf(def_buf, sizeof(def_buf), "%u", profile.def);
     snprintf(level_buf, sizeof(level_buf), "%u", profile.level);
     snprintf(exp_buf, sizeof(exp_buf), "%llu", static_cast<unsigned long long>(profile.exp));
-    setenv("MMO_USER_ID", user_id_buf, 1);
-    setenv("MMO_PROFILE_NAME", profile.name.c_str(), 1);
-    setenv("MMO_PROFILE_HP", hp_buf, 1);
-    setenv("MMO_PROFILE_ATK", atk_buf, 1);
-    setenv("MMO_PROFILE_DEF", def_buf, 1);
-    setenv("MMO_PROFILE_LEVEL", level_buf, 1);
-    setenv("MMO_PROFILE_EXP", exp_buf, 1);
 
-    const char* cmd =
-        "python3 - <<'PY'\n"
-        "import os\n"
-        "from pymongo import MongoClient\n"
-        "uri = os.environ['MMO_MONGO_URI']\n"
-        "db_name = os.environ['MMO_MONGO_DB']\n"
-        "uid = int(os.environ['MMO_USER_ID'])\n"
-        "name = os.environ.get('MMO_PROFILE_NAME', '')\n"
-        "hp = int(os.environ.get('MMO_PROFILE_HP', '0'))\n"
-        "atk = int(os.environ.get('MMO_PROFILE_ATK', '0'))\n"
-        "defense = int(os.environ.get('MMO_PROFILE_DEF', '0'))\n"
-        "level = int(os.environ.get('MMO_PROFILE_LEVEL', '0'))\n"
-        "exp = int(os.environ.get('MMO_PROFILE_EXP', '0'))\n"
-        "try:\n"
-        "    client = MongoClient(uri)\n"
-        "    col = client[db_name].users\n"
-        "    ret = col.update({'_id': uid}, {'$set': {\n"
-        "        'name': name,\n"
-        "        'hp': hp,\n"
-        "        'atk': atk,\n"
-        "        'def': defense,\n"
-        "        'level': level,\n"
-        "        'exp': exp\n"
-        "    }})\n"
-        "    if int(ret.get('n', 0)) == 0:\n"
-        "        print('ERR|user not found')\n"
-        "    else:\n"
-        "        print('OK')\n"
-        "except Exception:\n"
-        "    print('ERR|mongo unavailable')\n"
-        "PY";
+    if (!SetMongoBaseEnv(mongo_uri_, db_name_) ||
+        !PlatformSetEnv("MMO_USER_ID", user_id_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_NAME", profile.name.c_str()) ||
+        !PlatformSetEnv("MMO_PROFILE_HP", hp_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_ATK", atk_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_DEF", def_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_LEVEL", level_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_EXP", exp_buf)) {
+        if (reason) {
+            *reason = "set mongo env failed";
+        }
+        return false;
+    }
 
-    FILE* fp = popen(cmd, "r");
-    if (!fp) {
+    std::string line;
+    int rc = -1;
+    if (!RunPythonScript(kMongoUpdateProfileScript, &line, &rc)) {
         if (reason) {
             *reason = "run python update profile failed";
         }
         return false;
-    }
-    char out_line[256] = {0};
-    if (!fgets(out_line, sizeof(out_line), fp)) {
-        out_line[0] = '\0';
-    }
-    const int rc = pclose(fp);
-    std::string line(out_line);
-    while (!line.empty() && (line[line.size() - 1] == '\n' || line[line.size() - 1] == '\r')) {
-        line.resize(line.size() - 1);
     }
     if (rc != 0 || line.empty()) {
         if (reason) {

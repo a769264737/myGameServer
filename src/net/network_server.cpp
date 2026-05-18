@@ -15,8 +15,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
-#include <sys/stat.h>
-#include <sys/types.h>
 #include <random>
 #include <algorithm>
 #include <cctype>
@@ -58,8 +56,9 @@ const uint64_t kDefaultExp = 0;
 const int kFrameIntervalMs = 100;
 const uint32_t kBattleBoardWidth = 6;
 const uint32_t kBattleBoardHeight = 5;
-const uint32_t kBattleOrbColors = 7;
-const uint32_t kBattleHealOrbColor = 7;
+// Orb ids 1-5: red/green/blue/yellow/purple; 6: pink heal.
+const uint32_t kBattleOrbColors = 6;
+const uint32_t kBattleHealOrbColor = 6;
 const uint32_t kBattleHealPerOrb = 10;
 const uint32_t kBattleMoveTimeLimitMs = 6000;
 const char* kConfigDir = "configs";
@@ -832,6 +831,14 @@ void NetworkServer::HandleLogin(socket_t fd, const mmo::net::Envelope& envelope)
     mmo::net::LoginReq req;
     if (!req.ParseFromString(envelope.payload())) {
         Logger::Instance().Error("invalid login req payload");
+        mmo::net::LoginRsp rsp;
+        rsp.set_ok(false);
+        rsp.set_reason("invalid login request");
+        rsp.set_user_id(0);
+        rsp.set_is_new_user(false);
+        std::string payload;
+        rsp.SerializeToString(&payload);
+        SendEnvelope(fd, kMsgLoginRsp, payload);
         return;
     }
 
@@ -860,6 +867,13 @@ void NetworkServer::HandleLogin(socket_t fd, const mmo::net::Envelope& envelope)
     std::map<socket_t, SessionAuth>::iterator auth_it = session_auth_.find(fd);
     if (auth_it == session_auth_.end()) {
         Logger::Instance().Error("session not found during login");
+        rsp.set_ok(false);
+        rsp.set_reason("session not found");
+        rsp.set_user_id(0);
+        rsp.set_is_new_user(false);
+        std::string fail_payload;
+        rsp.SerializeToString(&fail_payload);
+        SendEnvelope(fd, kMsgLoginRsp, fail_payload);
         return;
     }
     auth_it->second.logged_in = true;

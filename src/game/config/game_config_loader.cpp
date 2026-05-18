@@ -1,11 +1,10 @@
 #include "game/config/game_config_loader.h"
 
+#include "common/platform_utils.h"
 #include "game/common/game_utils.h"
 
 #include <fstream>
 #include <sstream>
-#include <sys/stat.h>
-#include <sys/types.h>
 
 std::string BuildDefaultPlayerBornXml(uint32_t hp,
                                       uint32_t atk,
@@ -34,7 +33,7 @@ bool EnsureAndLoadPlayerBornConfig(const char* config_dir,
         if (out_error) *out_error = "out_config is null";
         return false;
     }
-    mkdir(config_dir, 0755);
+    PlatformMkdir(config_dir);
     std::ifstream in(player_born_file);
     if (!in.good()) {
         std::ofstream out(player_born_file, std::ios::out | std::ios::trunc);

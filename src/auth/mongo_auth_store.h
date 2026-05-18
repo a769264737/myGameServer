@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include <map>
 #include <memory>
 #include <string>
 
@@ -51,4 +52,7 @@ private:
     std::string db_name_;
     std::string users_ns_;
     bool inited_;
+    bool use_memory_;
+    std::map<std::string, UserRecord> memory_users_;
+    std::map<uint64_t, PlayerProfile> memory_profiles_;
 };
