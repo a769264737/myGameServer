@@ -15,6 +15,10 @@ public:
         uint32_t def;
         uint32_t level;
         uint64_t exp;
+        uint32_t grid_x;
+        uint32_t grid_y;
+        int floor;
+        bool has_grid_pos;
     };
 
     struct UserRecord {

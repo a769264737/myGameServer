@@ -9,6 +9,7 @@ const WS_PORT = Number(process.env.WS_PORT || 5001);
 const TCP_HOST = process.env.TCP_HOST || "127.0.0.1";
 const TCP_PORT = Number(process.env.TCP_PORT || 5000);
 const MAP_CONFIG_PATH = path.resolve(__dirname, "../../configs/map_10x10.json");
+const TESTER_HTML_PATH = path.resolve(__dirname, "../frame_sync_tester.html");
 
 const MSG_HEARTBEAT_REQ = 1;
 const MSG_HEARTBEAT_RSP = 2;
@@ -59,6 +60,23 @@ function normalizeIp(ip) {
     return "127.0.0.1";
   }
   return ip;
+}
+
+/** Protobuf uint64 -> JSON string (avoid JS Number precision loss). */
+function u64ToJson(v) {
+  if (v == null || v === undefined) {
+    return "0";
+  }
+  if (typeof v === "string") {
+    return v;
+  }
+  if (typeof v === "number") {
+    return String(v);
+  }
+  if (typeof v === "object" && typeof v.toString === "function") {
+    return v.toString();
+  }
+  return String(v);
 }
 
 function resolveClientIp(req) {
@@ -116,11 +134,11 @@ function toWsJson(envelope) {
       type: "FrameUpdateNtf",
       frame_id: Number(msg.frameId || 0),
       inputs: (msg.inputs || []).map((it) => ({
-        player_id: Number(it.playerId || 0),
+        player_id: u64ToJson(it.playerId),
         input_bits: Number(it.inputBits || 0)
       })),
       players: (msg.players || []).map((it) => ({
-        user_id: Number(it.userId || 0),
+        user_id: u64ToJson(it.userId),
         x: Number(it.x || 0),
         y: Number(it.y || 0),
         floor: Number(it.floor || 1),
@@ -155,7 +173,7 @@ function toWsJson(envelope) {
       type: "LoginRsp",
       ok: Boolean(msg.ok),
       reason: msg.reason || "",
-      user_id: Number(msg.userId || 0),
+      user_id: u64ToJson(msg.userId),
       is_new_user: Boolean(msg.isNewUser),
       timestamp_ms: Number(envelope.timestampMs || 0)
     };
@@ -165,10 +183,10 @@ function toWsJson(envelope) {
     return {
       msg_id: envelope.msgId,
       type: "LobbyStateNtf",
-      online_player_ids: (msg.onlinePlayerIds || []).map((id) => Number(id || 0)),
+      online_player_ids: (msg.onlinePlayerIds || []).map((id) => u64ToJson(id)),
       online_count: Number(msg.onlineCount || 0),
       players: (msg.players || []).map((it) => ({
-        user_id: Number(it.userId || 0),
+        user_id: u64ToJson(it.userId),
         x: Number(it.x || 0),
         y: Number(it.y || 0),
         floor: Number(it.floor || 1),
@@ -359,6 +377,17 @@ const server = http.createServer((req, res) => {
     writeJson(res, 200, { ok: true, ws_port: WS_PORT, tcp_target: `${TCP_HOST}:${TCP_PORT}` });
     return;
   }
+  const urlPath = (req.url || "/").split("?")[0];
+  if (req.method === "GET" && (urlPath === "/" || urlPath === "/tester" || urlPath === "/frame_sync_tester.html")) {
+    try {
+      const html = fs.readFileSync(TESTER_HTML_PATH, "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(html);
+    } catch (err) {
+      writeJson(res, 500, { ok: false, reason: `tester html not found: ${err.message}` });
+    }
+    return;
+  }
   if (req.method === "POST" && req.url === "/upload_map") {
     const chunks = [];
     let total = 0;
@@ -393,40 +422,84 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocket.Server({ server });
 server.listen(WS_PORT, () => {
   console.log(`[gateway] ws/http listening on 0.0.0.0:${WS_PORT}, tcp target=${TCP_HOST}:${TCP_PORT}`);
+  console.log(`[gateway] H5 tester: http://127.0.0.1:${WS_PORT}/  (ws json: ws://127.0.0.1:${WS_PORT})`);
 });
 
 wss.on("connection", (ws, req) => {
   const clientIp = resolveClientIp(req);
-  console.log(`[gateway] ws connected from client_ip=${clientIp}`);
+  const urlPath = (req.url || "/").split("?")[0];
+  const binaryMode = urlPath === "/ws" || urlPath.endsWith("/ws");
+  console.log(
+    `[gateway] ws connected client_ip=${clientIp} path=${urlPath} mode=${binaryMode ? "protobuf" : "json"}`
+  );
 
   const tcp = net.createConnection({ host: TCP_HOST, port: TCP_PORT });
-  const state = { buffer: Buffer.alloc(0) };
+  tcp.setKeepAlive(true, 15000);
+  tcp.setNoDelay(true);
+  const tcpInState = { buffer: Buffer.alloc(0) };
+  const wsInState = { buffer: Buffer.alloc(0) };
+  let tcpReady = false;
+  let gatewayNudgeLeft = 5;
 
-  tcp.on("connect", () => {
+  function sendGatewayConnected() {
+    if (binaryMode || ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
     ws.send(JSON.stringify({
       type: "GatewayConnected",
       client_ip: clientIp,
       tcp_target: `${TCP_HOST}:${TCP_PORT}`
     }));
+  }
+
+  tcp.on("connect", () => {
+    tcpReady = true;
     console.log(`[gateway] tcp connected for client_ip=${clientIp} target=${TCP_HOST}:${TCP_PORT}`);
+    // Cocos/browser may attach ws.onmessage after tcp connect �� resend a few times.
+    sendGatewayConnected();
+    setTimeout(sendGatewayConnected, 120);
+    setTimeout(sendGatewayConnected, 350);
+    setTimeout(sendGatewayConnected, 700);
   });
 
   tcp.on("data", (chunk) => {
     try {
-      const packets = decodePackets(state, chunk);
+      const packets = decodePackets(tcpInState, chunk);
       for (const body of packets) {
-        const env = Envelope.decode(body);
-        ws.send(JSON.stringify(toWsJson(env)));
+        if (binaryMode) {
+          ws.send(encodePacket(Buffer.from(body)), { binary: true });
+        } else {
+          const env = Envelope.decode(body);
+          ws.send(JSON.stringify(toWsJson(env)));
+        }
       }
     } catch (err) {
-      ws.send(JSON.stringify({ type: "GatewayError", message: err.message }));
-      ws.close();
+      const errMsg = JSON.stringify({ type: "GatewayError", message: err.message });
+      if (binaryMode) {
+        ws.close();
+      } else {
+        ws.send(errMsg);
+      }
     }
   });
 
   tcp.on("error", (err) => {
     console.log(`[gateway] tcp error for client_ip=${clientIp}: ${err.message}`);
-    ws.send(JSON.stringify({ type: "TcpError", message: err.message }));
+    if (!binaryMode) {
+      try {
+        ws.send(JSON.stringify({ type: "TcpError", message: err.message }));
+      } catch (_) {
+        // ignore
+      }
+      setTimeout(() => {
+        try {
+          ws.close();
+        } catch (_) {
+          // ignore
+        }
+      }, 150);
+      return;
+    }
     ws.close();
   });
 
@@ -435,14 +508,36 @@ wss.on("connection", (ws, req) => {
     ws.close();
   });
 
-  ws.on("message", (raw) => {
+  ws.on("message", (raw, isBinary) => {
     try {
+      if (!binaryMode && tcpReady && gatewayNudgeLeft > 0) {
+        gatewayNudgeLeft -= 1;
+        sendGatewayConnected();
+      }
+      if (binaryMode || isBinary) {
+        const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+        const packets = decodePackets(wsInState, buf);
+        for (const body of packets) {
+          tcp.write(encodePacket(Buffer.from(body)));
+        }
+        return;
+      }
       const json = JSON.parse(raw.toString());
       const packet = parseWsMessage(json);
-      tcp.write(packet);
+      if (!tcpReady) {
+        throw new Error("tcp to mmo_server not ready yet");
+      }
+      const canWrite = tcp.write(packet);
+      if (!canWrite) {
+        tcp.once("drain", () => {});
+      }
       console.log(`[gateway] forwarded msg_id=${Number(json.msg_id || 0)} for client_ip=${clientIp}`);
     } catch (err) {
-      ws.send(JSON.stringify({ type: "GatewayError", message: err.message }));
+      if (!binaryMode) {
+        ws.send(JSON.stringify({ type: "GatewayError", message: err.message }));
+      } else {
+        ws.close();
+      }
     }
   });
 

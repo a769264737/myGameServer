@@ -1,0 +1,70 @@
+[gd_scene load_steps=2 format=3 uid="uid://cat_info_panel01"]
+
+[ext_resource type="Script" path="res://scripts/ui/cat_info_panel.gd" id="1_info"]
+
+[node name="CatInfoPanel" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_info")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="Card" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -170.0
+offset_right = 260.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Card"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "猫咪档案"
+horizontal_alignment = 1
+
+[node name="StageBadge" type="Label" parent="Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "幼猫"
+horizontal_alignment = 1
+
+[node name="DetailLabel" type="Label" parent="Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "..."
+autowrap_mode = 2
+
+[node name="CloseBtn" type="Button" parent="Card/VBox"]
+layout_mode = 2
+text = "关闭"
+
+[connection signal="pressed" from="Card/VBox/CloseBtn" to="." method="_on_close_pressed"]
+[connection signal="gui_input" from="Backdrop" to="." method="_on_backdrop_gui_input"]

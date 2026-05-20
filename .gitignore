@@ -23,14 +23,11 @@ server.out
 *.swp
 *~
 
-# Cocos client (mmo-cocos-client/)
-mmo-cocos-client/library/
-mmo-cocos-client/temp/
-mmo-cocos-client/local/
-mmo-cocos-client/build/
-mmo-cocos-client/profiles/
-mmo-cocos-client/.creator/
-mmo-cocos-client/node_modules/
-mmo-cocos-client/native/engine/android/**/*/assets
-mmo-cocos-client/.vscode/
-mmo-cocos-client/.idea/
+# Godot client editor cache (see also mmo-godot-client/.gitignore)
+mmo-godot-client/.godot/
+mmo-godot-client/.import/
+
+# Editor / IDE
+.cursor/
+.vscode/
+.idea/

@@ -83,15 +83,23 @@ const char* kMongoProfileScript =
     "        defense = int(doc.get('def', d_def))\n"
     "        level = int(doc.get('level', d_level))\n"
     "        exp = int(doc.get('exp', d_exp))\n"
+    "        grid_x = int(doc.get('grid_x', 0))\n"
+    "        grid_y = int(doc.get('grid_y', 0))\n"
+    "        floor = int(doc.get('floor', 1))\n"
+    "        has_grid_pos = 1 if doc.get('has_grid_pos') else 0\n"
     "        col.update({'_id': uid}, {'$set': {\n"
     "            'name': name,\n"
     "            'hp': hp,\n"
     "            'atk': atk,\n"
     "            'def': defense,\n"
     "            'level': level,\n"
-    "            'exp': exp\n"
+    "            'exp': exp,\n"
+    "            'grid_x': grid_x,\n"
+    "            'grid_y': grid_y,\n"
+    "            'floor': floor,\n"
+    "            'has_grid_pos': bool(has_grid_pos)\n"
     "        }})\n"
-    "        print('OK|%s|%d|%d|%d|%d|%d' % (name.replace('|','_'), hp, atk, defense, level, exp))\n"
+    "        print('OK|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d' % (name.replace('|','_'), hp, atk, defense, level, exp, grid_x, grid_y, floor, has_grid_pos))\n"
     "except Exception:\n"
     "    print('ERR|mongo unavailable')\n";
 
@@ -125,6 +133,10 @@ const char* kMongoUpdateProfileScript =
     "defense = int(os.environ.get('MMO_PROFILE_DEF', '0'))\n"
     "level = int(os.environ.get('MMO_PROFILE_LEVEL', '0'))\n"
     "exp = int(os.environ.get('MMO_PROFILE_EXP', '0'))\n"
+    "grid_x = int(os.environ.get('MMO_PROFILE_GRID_X', '0'))\n"
+    "grid_y = int(os.environ.get('MMO_PROFILE_GRID_Y', '0'))\n"
+    "floor = int(os.environ.get('MMO_PROFILE_FLOOR', '1'))\n"
+    "has_grid_pos = int(os.environ.get('MMO_PROFILE_HAS_GRID_POS', '0'))\n"
     "try:\n"
     "    client = MongoClient(uri)\n"
     "    col = client[db_name].users\n"
@@ -134,7 +146,11 @@ const char* kMongoUpdateProfileScript =
     "        'atk': atk,\n"
     "        'def': defense,\n"
     "        'level': level,\n"
-    "        'exp': exp\n"
+    "        'exp': exp,\n"
+    "        'grid_x': grid_x,\n"
+    "        'grid_y': grid_y,\n"
+    "        'floor': floor,\n"
+    "        'has_grid_pos': bool(has_grid_pos)\n"
     "    }})\n"
     "    if int(ret.get('n', 0)) == 0:\n"
     "        print('ERR|user not found')\n"
@@ -401,6 +417,16 @@ bool MongoAuthStore::LoadPlayerProfile(uint64_t user_id,
     out->def = static_cast<uint32_t>(strtoul(parts[4].c_str(), NULL, 10));
     out->level = static_cast<uint32_t>(strtoul(parts[5].c_str(), NULL, 10));
     out->exp = static_cast<uint64_t>(strtoull(parts[6].c_str(), NULL, 10));
+    out->grid_x = 0;
+    out->grid_y = 0;
+    out->floor = 1;
+    out->has_grid_pos = false;
+    if (parts.size() >= 11) {
+        out->grid_x = static_cast<uint32_t>(strtoul(parts[7].c_str(), NULL, 10));
+        out->grid_y = static_cast<uint32_t>(strtoul(parts[8].c_str(), NULL, 10));
+        out->floor = static_cast<int>(strtol(parts[9].c_str(), NULL, 10));
+        out->has_grid_pos = (strtoul(parts[10].c_str(), NULL, 10) != 0);
+    }
     if (reason) {
         *reason = "";
     }
@@ -480,12 +506,20 @@ bool MongoAuthStore::UpdatePlayerProfile(uint64_t user_id, const PlayerProfile& 
     char def_buf[32];
     char level_buf[32];
     char exp_buf[64];
+    char grid_x_buf[32];
+    char grid_y_buf[32];
+    char floor_buf[32];
+    char has_grid_buf[8];
     snprintf(user_id_buf, sizeof(user_id_buf), "%llu", static_cast<unsigned long long>(user_id));
     snprintf(hp_buf, sizeof(hp_buf), "%u", profile.hp);
     snprintf(atk_buf, sizeof(atk_buf), "%u", profile.atk);
     snprintf(def_buf, sizeof(def_buf), "%u", profile.def);
     snprintf(level_buf, sizeof(level_buf), "%u", profile.level);
     snprintf(exp_buf, sizeof(exp_buf), "%llu", static_cast<unsigned long long>(profile.exp));
+    snprintf(grid_x_buf, sizeof(grid_x_buf), "%u", profile.grid_x);
+    snprintf(grid_y_buf, sizeof(grid_y_buf), "%u", profile.grid_y);
+    snprintf(floor_buf, sizeof(floor_buf), "%d", profile.floor);
+    snprintf(has_grid_buf, sizeof(has_grid_buf), "%d", profile.has_grid_pos ? 1 : 0);
 
     if (!SetMongoBaseEnv(mongo_uri_, db_name_) ||
         !PlatformSetEnv("MMO_USER_ID", user_id_buf) ||
@@ -494,7 +528,11 @@ bool MongoAuthStore::UpdatePlayerProfile(uint64_t user_id, const PlayerProfile& 
         !PlatformSetEnv("MMO_PROFILE_ATK", atk_buf) ||
         !PlatformSetEnv("MMO_PROFILE_DEF", def_buf) ||
         !PlatformSetEnv("MMO_PROFILE_LEVEL", level_buf) ||
-        !PlatformSetEnv("MMO_PROFILE_EXP", exp_buf)) {
+        !PlatformSetEnv("MMO_PROFILE_EXP", exp_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_GRID_X", grid_x_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_GRID_Y", grid_y_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_FLOOR", floor_buf) ||
+        !PlatformSetEnv("MMO_PROFILE_HAS_GRID_POS", has_grid_buf)) {
         if (reason) {
             *reason = "set mongo env failed";
         }

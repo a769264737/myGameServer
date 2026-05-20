@@ -2,10 +2,18 @@
 #include "common/logger.h"
 #include "net/network_server.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
+
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 int main(int argc, char** argv) {
     const std::string bind_ip = "0.0.0.0";
@@ -36,8 +44,20 @@ int main(int argc, char** argv) {
     }
 
     Logger::Instance().Info("server started, press ENTER to stop");
-    std::string line;
-    std::getline(std::cin, line);
+#ifdef _WIN32
+    const bool stdin_tty = _isatty(_fileno(stdin)) != 0;
+#else
+    const bool stdin_tty = isatty(fileno(stdin)) != 0;
+#endif
+    if (stdin_tty) {
+        std::string line;
+        std::getline(std::cin, line);
+    } else {
+        Logger::Instance().Info("background mode: stdin not a TTY, running until process exit");
+        for (;;) {
+            std::this_thread::sleep_for(std::chrono::hours(24));
+        }
+    }
     server.Stop();
     Logger::Instance().Info("server stopped");
     return 0;

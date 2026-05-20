@@ -1,0 +1,51 @@
+[gd_scene load_steps=2 format=3 uid="uid://door_kitten_panel1"]
+
+[ext_resource type="Script" path="res://scripts/ui/door_kitten_panel.gd" id="1_door"]
+
+[node name="DoorKittenPanel" type="PanelContainer"]
+visible = false
+mouse_filter = 0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -120.0
+offset_right = 240.0
+offset_bottom = 120.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_door")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "门口幼猫"
+horizontal_alignment = 1
+
+[node name="DetailLabel" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+text = "..."
+
+[node name="BtnRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="AdoptBtn" type="Button" parent="VBox/BtnRow"]
+layout_mode = 2
+text = "领养"
+
+[node name="DiscardBtn" type="Button" parent="VBox/BtnRow"]
+layout_mode = 2
+text = "丢弃"
+
+[connection signal="pressed" from="VBox/BtnRow/AdoptBtn" to="." method="_on_adopt_pressed"]
+[connection signal="pressed" from="VBox/BtnRow/DiscardBtn" to="." method="_on_discard_pressed"]

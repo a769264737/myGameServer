@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3 uid="uid://c8wm4n2xk5qht"]
+
+[ext_resource type="Script" uid="uid://pfn7hdm2tj7" path="res://scripts/ui/map_view.gd" id="1"]
+
+[node name="MapView" type="Control"]
+custom_minimum_size = Vector2(480, 480)
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1")

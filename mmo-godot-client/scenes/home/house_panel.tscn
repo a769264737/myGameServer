@@ -1,0 +1,263 @@
+[gd_scene load_steps=4 format=3 uid="uid://b8housepanel1"]
+
+[ext_resource type="Script" path="res://scripts/ui/house_panel.gd" id="1_house"]
+[ext_resource type="PackedScene" uid="uid://door_kitten_panel1" path="res://scenes/home/door_kitten_panel.tscn" id="2_door"]
+[ext_resource type="PackedScene" uid="uid://cat_info_panel01" path="res://scenes/home/cat_info_panel.tscn" id="3_info"]
+
+[node name="HouseRoot" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_house")
+
+[node name="World" type="Node2D" parent="."]
+unique_name_in_owner = true
+
+[node name="Platforms" type="Node2D" parent="World"]
+unique_name_in_owner = true
+
+[node name="CatSlot" type="Node2D" parent="World"]
+unique_name_in_owner = true
+
+[node name="DoorCatSlot" type="Node2D" parent="World"]
+unique_name_in_owner = true
+z_index = 35
+
+[node name="DoorClickBtn" type="Button" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 348.0
+offset_top = 428.0
+offset_right = 468.0
+offset_bottom = 518.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+mouse_filter = 0
+flat = true
+text = "点击互动"
+
+[node name="Hud" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="LeftDock" type="PanelContainer" parent="Hud"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 300.0
+offset_bottom = -156.0
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="LeftVBox" type="VBoxContainer" parent="Hud/LeftDock"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DockTitle" type="Label" parent="Hud/LeftDock/LeftVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "家园"
+
+[node name="PlayerLabel" type="Label" parent="Hud/LeftDock/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "角色: -"
+autowrap_mode = 3
+
+[node name="DayLabel" type="Label" parent="Hud/LeftDock/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "第 1 天"
+
+[node name="CatInfoLabel" type="Label" parent="Hud/LeftDock/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "家中猫咪 -"
+autowrap_mode = 3
+
+[node name="Sep1" type="HSeparator" parent="Hud/LeftDock/LeftVBox"]
+layout_mode = 2
+
+[node name="HomeHintLabel" type="Label" parent="Hud/LeftDock/LeftVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 13
+text = "点击屋内猫咪查看属性"
+autowrap_mode = 3
+
+[node name="HouseTitleLabel" type="Label" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 312.0
+offset_top = 14.0
+offset_right = -12.0
+offset_bottom = 50.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 22
+text = "我的大房子"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ActionDock" type="PanelContainer" parent="Hud"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -148.0
+offset_right = 420.0
+offset_bottom = -100.0
+grow_vertical = 0
+mouse_filter = 0
+
+[node name="BtnRow" type="HBoxContainer" parent="Hud/ActionDock"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="NextDayBtn" type="Button" parent="Hud/ActionDock/BtnRow"]
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "下一天"
+
+[node name="MapBtn" type="Button" parent="Hud/ActionDock/BtnRow"]
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "外出地图"
+
+[node name="ResetBtn" type="Button" parent="Hud/ActionDock/BtnRow"]
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "重置角色"
+
+[node name="LogDock" type="PanelContainer" parent="Hud"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -92.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 0
+
+[node name="LogVBox" type="VBoxContainer" parent="Hud/LogDock"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LogTitle" type="Label" parent="Hud/LogDock/LogVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "日志"
+
+[node name="LogList" type="ItemList" parent="Hud/LogDock/LogVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="WelcomePanel" type="Control" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+z_index = 200
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="WelcomeBackdrop" type="ColorRect" parent="Hud/WelcomePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.55)
+
+[node name="WelcomeCard" type="PanelContainer" parent="Hud/WelcomePanel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -200.0
+offset_right = 280.0
+offset_bottom = 200.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="WelcomeVBox" type="VBoxContainer" parent="Hud/WelcomePanel/WelcomeCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="WelcomeTitle" type="Label" parent="Hud/WelcomePanel/WelcomeCard/WelcomeVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "获得猫咪"
+horizontal_alignment = 1
+
+[node name="WelcomeScroll" type="ScrollContainer" parent="Hud/WelcomePanel/WelcomeCard/WelcomeVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+custom_minimum_size = Vector2(0, 260)
+horizontal_scroll_mode = 0
+
+[node name="WelcomeText" type="Label" parent="Hud/WelcomePanel/WelcomeCard/WelcomeVBox/WelcomeScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 16
+text = "获得猫咪"
+autowrap_mode = 3
+
+[node name="WelcomeOkBtn" type="Button" parent="Hud/WelcomePanel/WelcomeCard/WelcomeVBox"]
+layout_mode = 2
+text = "开始陪伴"
+
+[node name="DoorKittenPanel" parent="Hud" instance=ExtResource("2_door")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="CatInfoPanel" parent="Hud" instance=ExtResource("3_info")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[connection signal="pressed" from="DoorClickBtn" to="." method="_on_door_click_btn_pressed"]
+[connection signal="pressed" from="Hud/ActionDock/BtnRow/NextDayBtn" to="." method="_on_next_day_pressed"]
+[connection signal="pressed" from="Hud/ActionDock/BtnRow/MapBtn" to="." method="_on_map_pressed"]
+[connection signal="pressed" from="Hud/ActionDock/BtnRow/ResetBtn" to="." method="_on_reset_pressed"]
+[connection signal="pressed" from="Hud/WelcomePanel/WelcomeCard/WelcomeVBox/WelcomeOkBtn" to="." method="_on_welcome_ok_pressed"]

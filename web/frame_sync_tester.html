@@ -544,8 +544,11 @@
     <div class="card">
       <h1>MMO 帧同步 H5 测试页</h1>
       <div class="hint">
-        说明：浏览器不能直接连 TCP（你当前服务是 TCP + Protobuf），本页面通过 WebSocket 测试。<br />
-        你可以先接一个 ws 网关（如 ws://8.148.183.133:5001）转发到 TCP 5000，再用本页联调。
+        本地联调：① <code>.\scripts\start_server.ps1</code>（TCP 5000）②
+        <code>cd web\ws_gateway &amp;&amp; node server.js</code>（WS 5001）③ 浏览器打开
+        <a href="http://127.0.0.1:5001/" style="color:#38bdf8;">http://127.0.0.1:5001/</a>
+        （勿用 file:// 双击 html）。<br />
+        WebSocket 填 <strong>ws://127.0.0.1:5001</strong>（勿加 <code>/ws</code>，那是 Cocos 二进制通道）。
       </div>
     </div>
 
@@ -600,7 +603,7 @@
       </div>
     </div>
 
-    <div class="card" style="display:none;">
+    <div class="card">
       <h2>连接控制</h2>
       <div class="row">
         <input id="wsUrl" style="min-width: 420px;" value="ws://127.0.0.1:5001" />
@@ -1636,6 +1639,13 @@ Test-NetConnection 8.148.183.133 -Port 5000
         log("WebSocket 地址不能为空", "ERR");
         return;
       }
+      if (url.includes("/ws")) {
+        log("地址勿含 /ws（本页用 JSON 模式，请用 ws://127.0.0.1:5001）", "ERR");
+        loginStatusEl.textContent = "WebSocket 地址错误：不要用 /ws";
+        return;
+      }
+      loginStatusEl.textContent = "正在连接 WebSocket…";
+      log(`连接中: ${url}`);
       try {
         ws = new WebSocket(url);
       } catch (e) {
@@ -1886,7 +1896,8 @@ Test-NetConnection 8.148.183.133 -Port 5000
         }
       };
       ws.onerror = () => {
-        log("连接异常，请确认 ws 网关是否可达", "ERR");
+        log("连接异常：请先启动 mmo_server(5000) 与 ws_gateway(5001)", "ERR");
+        loginStatusEl.textContent = "连接失败：请确认两个终端都在运行";
       };
       ws.onclose = () => {
         log("连接关闭", "WARN");
@@ -1895,7 +1906,11 @@ Test-NetConnection 8.148.183.133 -Port 5000
         currentUserId = null;
         currentPlayerName = "";
         myPredPos = null;
-        loginStatusEl.textContent = "连接断开";
+        if (!manualClose) {
+          loginStatusEl.textContent = "连接断开（2 秒后重试，或点「连接」）";
+        } else {
+          loginStatusEl.textContent = "已断开";
+        }
         setNameStatusEl.textContent = "";
         playerStates = [];
         mapObjects = [];

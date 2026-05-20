@@ -104,8 +104,36 @@ message BattleOrbPos {
   optional uint32 y = 2;
 }
 
+message BattleCatSnap {
+  optional string cat_id = 1;
+  optional uint32 hp = 2;
+  optional uint32 hp_max = 3;
+  optional uint32 agility = 4;
+  optional uint32 def_stat = 5;
+  optional uint32 fire = 6;
+  optional uint32 water = 7;
+  optional uint32 wood = 8;
+  optional uint32 earth = 9;
+  optional uint32 light = 10;
+  optional uint32 dark = 11;
+  optional uint32 turn_shield = 12;
+  optional uint64 damage_dealt = 13;
+  optional uint32 healed = 14;
+  optional uint32 shield_gained = 15;
+}
+
+message SetBattlePartyReq {
+  repeated BattleCatSnap cats = 1;
+}
+
+message SetBattlePartyRsp {
+  optional bool ok = 1;
+  optional string reason = 2;
+}
+
 message BattleMoveReq {
   repeated BattleOrbPos path = 1;
+  optional uint32 active_cat_index = 2;
 }
 
 message BattleStartNtf {
@@ -125,6 +153,8 @@ message BattleStartNtf {
   optional uint32 board_height = 14;
   repeated uint32 board_orbs = 15;
   optional uint32 move_time_limit_ms = 16;
+  repeated BattleCatSnap party_cats = 17;
+  optional uint32 active_cat_index = 18;
 }
 
 message BattleResolveNtf {
@@ -142,6 +172,12 @@ message BattleResolveNtf {
   optional bool battle_end = 12;
   optional bool victory = 13;
   optional uint32 healed_hp = 14;
+  optional uint32 player_shield = 15;
+  optional uint32 shield_blocked = 16;
+  optional uint32 monster_hp_damage = 17;
+  repeated BattleCatSnap party_cats = 18;
+  optional uint32 active_cat_index = 19;
+  optional uint32 monster_target_cat = 20;
 }
 
 message BattleEndNtf {

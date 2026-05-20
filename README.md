@@ -3,7 +3,7 @@
 | Path | Description |
 |------|-------------|
 | *(root)* | C++ MMO server, Web gateway, SDL `game-client` |
-| `mmo-cocos-client/` | Cocos Creator 3.8 client (native TCP) |
+| `mmo-godot-client/` | Godot 4.6 client (TCP + Protobuf) |
 
 ## Quick start
 
@@ -12,7 +12,8 @@
 $env:MMO_SKIP_MONGO = "1"
 .\scripts\start_server.ps1
 
-# Cocos: open `mmo-cocos-client` in Creator 3.8.8, build Windows native
+# Godot client: open mmo-godot-client in Godot 4.6+, run main scene (F5)
+# Or: .\scripts\open_godot_client.ps1
 ```
 
 Remote: `https://github.com/a769264737/myGameServer.git`

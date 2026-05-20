@@ -1,0 +1,24 @@
+[gd_scene load_steps=3 format=3 uid="uid://c4housecat01"]
+
+[ext_resource type="Script" path="res://scripts/home/house_cat.gd" id="1_cat"]
+[ext_resource type="Script" path="res://scripts/home/pixel_cat_sprite.gd" id="2_sprite"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cat"]
+size = Vector2(40, 24)
+
+[node name="HouseCat" type="CharacterBody2D"]
+z_index = 50
+collision_layer = 1
+collision_mask = 1
+floor_stop_on_slope = true
+floor_max_angle = 0.785398
+script = ExtResource("1_cat")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 6)
+shape = SubResource("RectangleShape2D_cat")
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="PixelCatSprite" type="Node2D" parent="Visual"]
+script = ExtResource("2_sprite")

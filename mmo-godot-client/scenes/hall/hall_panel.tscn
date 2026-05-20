@@ -1,0 +1,119 @@
+[gd_scene load_steps=3 format=3 uid="uid://b7vn3m8xk4qwp"]
+
+[ext_resource type="Script" uid="uid://3clf5um6eoke" path="res://scripts/ui/hall_panel.gd" id="1_hall"]
+[ext_resource type="PackedScene" uid="uid://c8wm4n2xk5qht" path="res://scenes/map/map_view.tscn" id="2_map"]
+
+[node name="HallRoot" type="PanelContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_hall")
+
+[node name="HBox" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MapArea" type="CenterContainer" parent="HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MapViewHost" parent="HBox/MapArea" instance=ExtResource("2_map")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+
+[node name="SideDock" type="PanelContainer" parent="HBox"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 3
+
+[node name="SideVBox" type="VBoxContainer" parent="HBox/SideDock"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SideTitle" type="Label" parent="HBox/SideDock/SideVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "外出冒险"
+
+[node name="PlayerLabel" type="Label" parent="HBox/SideDock/SideVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "角色: -"
+autowrap_mode = 3
+
+[node name="HomeBtn" type="Button" parent="HBox/SideDock/SideVBox"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "返回家园"
+
+[node name="ResetBtn" type="Button" parent="HBox/SideDock/SideVBox"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "重置角色"
+
+[node name="Sep" type="HSeparator" parent="HBox/SideDock/SideVBox"]
+layout_mode = 2
+
+[node name="MoveLabel" type="Label" parent="HBox/SideDock/SideVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "方向键移动"
+
+[node name="MoveGrid" type="GridContainer" parent="HBox/SideDock/SideVBox"]
+layout_mode = 2
+columns = 3
+
+[node name="PadSpacerN" type="Control" parent="HBox/SideDock/SideVBox/MoveGrid"]
+custom_minimum_size = Vector2(56, 32)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="UpBtn" type="Button" parent="HBox/SideDock/SideVBox/MoveGrid"]
+custom_minimum_size = Vector2(56, 32)
+layout_mode = 2
+text = "上"
+
+[node name="PadSpacerNE" type="Control" parent="HBox/SideDock/SideVBox/MoveGrid"]
+custom_minimum_size = Vector2(56, 32)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="LeftBtn" type="Button" parent="HBox/SideDock/SideVBox/MoveGrid"]
+custom_minimum_size = Vector2(56, 32)
+layout_mode = 2
+text = "左"
+
+[node name="DownBtn" type="Button" parent="HBox/SideDock/SideVBox/MoveGrid"]
+custom_minimum_size = Vector2(56, 32)
+layout_mode = 2
+text = "下"
+
+[node name="RightBtn" type="Button" parent="HBox/SideDock/SideVBox/MoveGrid"]
+custom_minimum_size = Vector2(56, 32)
+layout_mode = 2
+text = "右"
+
+[node name="LogTitle" type="Label" parent="HBox/SideDock/SideVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "日志"
+
+[node name="LogList" type="ItemList" parent="HBox/SideDock/SideVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_vertical = 3
+
+[connection signal="pressed" from="HBox/SideDock/SideVBox/ResetBtn" to="." method="_on_reset_pressed"]
+[connection signal="pressed" from="HBox/SideDock/SideVBox/HomeBtn" to="." method="_on_home_pressed"]
+[connection signal="pressed" from="HBox/SideDock/SideVBox/MoveGrid/UpBtn" to="." method="_on_up_pressed"]
+[connection signal="pressed" from="HBox/SideDock/SideVBox/MoveGrid/DownBtn" to="." method="_on_down_pressed"]
+[connection signal="pressed" from="HBox/SideDock/SideVBox/MoveGrid/LeftBtn" to="." method="_on_left_pressed"]
+[connection signal="pressed" from="HBox/SideDock/SideVBox/MoveGrid/RightBtn" to="." method="_on_right_pressed"]

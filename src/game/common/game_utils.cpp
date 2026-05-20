@@ -117,6 +117,13 @@ uint32_t RandomOrbColor(uint32_t max_orb_color) {
     return dist(rng);
 }
 
+uint32_t RandomBoardOrb() {
+    static const uint32_t kPool[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static std::mt19937 rng(static_cast<uint32_t>(std::time(NULL)) + 1001);
+    std::uniform_int_distribution<size_t> dist(0, sizeof(kPool) / sizeof(kPool[0]) - 1);
+    return kPool[dist(rng)];
+}
+
 std::string MonsterBattleKey(int floor, uint32_t x, uint32_t y) {
     std::ostringstream os;
     os << floor << ":" << x << ":" << y;
